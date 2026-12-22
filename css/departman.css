@@ -1,0 +1,29 @@
+/* Departman modülü stilleri. Sınıf öneki: dp- */
+
+.dp-tek,
+.dp-izgara {
+  display: grid;
+  gap: var(--s6);
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: var(--s8);
+}
+.dp-tek > .bolum,
+.dp-izgara > .bolum {
+  margin-top: 0;
+}
+
+.dp-ekip-satir { flex-wrap: wrap; }
+.dp-ekip-rozet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  flex: none;
+}
+
+@media (min-width: 768px) {
+  .dp-izgara {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}

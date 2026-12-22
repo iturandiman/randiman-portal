@@ -1,0 +1,203 @@
+/* Genel modül grubu (genel, fikir, atölye, deniz, sponsor). Sınıf öneki: gn- */
+
+/* ---------- Filtre çubuğu ve özet ---------- */
+.gn-suzgec {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+  margin-bottom: var(--s4);
+}
+.gn-suzgec > .girdi-sar { grid-column: 1 / -1; }
+.gn-suzgec > select:last-child:nth-child(even) { grid-column: 1 / -1; }
+
+.gn-ozet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: var(--tap);
+  margin-bottom: var(--s1);
+}
+
+/* ---------- Liste satırları ---------- */
+.gn-satir { align-items: flex-start; }
+.gn-satir > .satir__ok { align-self: center; }
+.gn-satir__rozet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin-top: var(--s2);
+}
+.gn-satir--acil {
+  box-shadow: inset 3px 0 var(--danger);
+  background: var(--danger-soft);
+}
+a.gn-satir--acil:hover,
+button.gn-satir--acil:hover {
+  background: var(--surface-2);
+}
+
+.gn-gorev-satir { flex-wrap: wrap; }
+.gn-gorev-satir__sag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  flex: none;
+  margin-left: auto;
+}
+
+.gn-alt-eylem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  margin-top: var(--s6);
+}
+
+/* ---------- Atölye üst başlık & Deniz widget'ı ---------- */
+.gn-atolye-ust {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  margin-bottom: var(--s5);
+}
+.gn-atolye-ust .sayfa-bas { margin-bottom: 0; }
+.gn-atolye-ust__widget {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--s8);
+}
+
+.gn-deniz {
+  position: relative;
+  flex: none;
+  width: 210px;
+  height: 199px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.gn-deniz__sprite,
+.gn-deniz__pan,
+.gn-deniz__fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.gn-deniz__sprite { filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .55)); }
+.gn-deniz__pan {
+  transform-origin: 9.4% 77.9%;
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, .45));
+  will-change: transform;
+}
+.gn-deniz__tooltip {
+  position: absolute;
+  bottom: calc(100% + var(--s2));
+  left: 50%;
+  transform: translateX(-50%) translateY(6px);
+  width: max-content;
+  max-width: calc(100vw - var(--s8));
+  padding: var(--s2) var(--s3);
+  border: 1.5px solid var(--orange);
+  border-radius: var(--r2);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .6);
+  opacity: 0;
+  pointer-events: none;
+  z-index: var(--z-bar);
+  transition: opacity var(--t-med) var(--ease), transform var(--t-med) var(--ease);
+}
+.gn-deniz__tooltip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: var(--orange);
+}
+.gn-deniz:hover .gn-deniz__tooltip,
+.gn-deniz:focus .gn-deniz__tooltip,
+.gn-deniz:focus-within .gn-deniz__tooltip,
+.gn-deniz[data-ipucu="acik"] .gn-deniz__tooltip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ---------- Sponsor açılır ek bilgiler ve uyarı ---------- */
+.gn-uyari {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.gn-uyari:empty { display: none; }
+
+.gn-ek {
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  background: var(--bg-deep);
+}
+.gn-ek__ozet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: var(--tap);
+  padding: var(--s2) var(--s4);
+  color: var(--sand);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.gn-ek__ozet::-webkit-details-marker { display: none; }
+.gn-ek__ozet:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.gn-ek__ozet > .ikon {
+  transition: transform var(--t-fast) var(--ease);
+}
+.gn-ek[open] > .gn-ek__ozet > .ikon { transform: rotate(180deg); }
+.gn-ek__govde {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  padding: var(--s4);
+  border-top: 1px solid var(--border);
+}
+.gn-ek__cift {
+  display: grid;
+  gap: var(--s5) var(--s4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---------- Masaüstü kırılımı ---------- */
+@media (min-width: 768px) {
+  .gn-suzgec {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .gn-suzgec > .girdi-sar { flex: 1 1 220px; }
+  .gn-suzgec > select { flex: 0 1 190px; }
+
+  .gn-atolye-ust {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--s6);
+  }
+  .gn-atolye-ust .sayfa-bas { flex: 1; }
+  .gn-atolye-ust__widget { padding-top: var(--s6); }
+
+  .gn-ek__cift { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

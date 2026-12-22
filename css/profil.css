@@ -1,0 +1,23 @@
+/* Modül stilleri. Sınıf öneki: pf- */
+.pf-duzen { display: grid; gap: var(--s4); grid-template-columns: minmax(0, 1fr); }
+.pf-sutun { display: flex; flex-direction: column; gap: var(--s6); min-width: 0; }
+.pf-sutun .bolum { margin-top: 0; }
+.pf-kimlik { display: flex; flex-direction: column; gap: var(--s4); border-top: 3px solid var(--orange); }
+.pf-kimlik__ust { display: flex; align-items: center; gap: var(--s3); }
+.pf-kart { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s3); }
+.pf-adim__no { flex: none; width: 1.25rem; color: var(--orange); font: 400 var(--fs-xl)/1 var(--font-display); }
+.pf-adim__ikon { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border: 1px solid var(--border-strong); border-radius: var(--r2); background: var(--bg-deep); color: var(--sand); }
+.pf-adimlar .satir { padding-inline: var(--s3); }
+.pf-satir-kutu:empty { display: none; }
+.pf-satir { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s1) var(--s1) var(--s3); border: 1px dashed var(--border-strong); border-radius: var(--r1); }
+.pf-satir > .ikon { color: var(--sand); }
+.pf-satir__metin { flex: 1; min-width: 0; font-size: var(--fs-sm); font-weight: 600; }
+/* Mobilde çıkış sayfanın sonunda, masaüstünde kimlik kartının altında durur. */
+@media (max-width: 767px) {
+  .pf-sutun:first-child { display: contents; }
+  .pf-cikis { order: 2; }
+}
+@media (min-width: 768px) {
+  .pf-duzen { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s6); align-items: start; }
+  .pf-cikis { align-self: flex-start; }
+}

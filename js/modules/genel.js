@@ -1,0 +1,146 @@
+/** Genel ekran: karşılama, kişisel görev özeti, yaklaşan görevler ve genel araçlar. */
+import { CONFIG } from '../config.js';
+import { bugun, formatUzun, parse, teslimDurumu } from '../core/dates.js';
+import { el, icon, safeUrl } from '../core/dom.js';
+import { hrefFor } from '../core/router.js';
+import { asilEkip, normMetin, ONCELIKLER } from '../core/teams.js';
+import { bindQuery, button, emptyState, kpi, kpiStrip, pageHead, section, skeleton, teslimRozeti } from '../core/ui.js';
+
+const GRUP_SIRASI = { gecikti: 0, bugun: 1, yaklasti: 2, normal: 3, tarihsiz: 4 };
+
+const ilkAd = (adSoyad) => String(adSoyad || '').trim().split(/\s+/)[0] || 'Üye';
+
+const banaAtanan = (gorev, user) => {
+  const ben = normMetin(user && user.adSoyad);
+  return !!ben && (gorev.sorumlular || []).some((ad) => normMetin(ad) === ben);
+};
+
+const oncelikSirasi = (gorev) => {
+  const i = ONCELIKLER.indexOf(gorev.oncelik);
+  return i < 0 ? ONCELIKLER.length : i;
+};
+
+function yaklasanSirala(gorevler, bugunNo) {
+  return gorevler
+    .map((g, i) => ({
+      g,
+      i,
+      grup: GRUP_SIRASI[teslimDurumu(g, bugunNo).kod] ?? 5,
+      tarih: parse(g.sonTarih) ?? Number.MAX_SAFE_INTEGER,
+    }))
+    .sort((a, b) => a.grup - b.grup || a.tarih - b.tarih || oncelikSirasi(a.g) - oncelikSirasi(b.g) || a.i - b.i)
+    .map((x) => x.g);
+}
+
+function gorevSatiri(g) {
+  const teslim = teslimDurumu(g);
+  return el('a', {
+    class: ['satir', 'gn-gorev-satir', teslim.kod === 'gecikti' && 'gn-satir--acil'],
+    href: hrefFor('isler', { gorev: g.id }),
+  },
+  el('span', { class: 'satir__govde' },
+    el('span', { class: 'satir__baslik' }, g.gorev),
+    el('span', { class: 'satir__alt' },
+      el('span', null, g.ekip),
+      el('span', null, g.sonTarih || 'Tarih yok'),
+      el('span', null, g.durum))),
+  el('span', { class: 'gn-gorev-satir__sag' }, teslimRozeti(g), el('span', { class: 'satir__ok' }, icon('ileri'))));
+}
+
+function aracSatiri({ baslik, alt, ikon, href, dis = false }) {
+  return el('a', { class: 'satir', href, target: dis ? '_blank' : null },
+    el('span', { class: 'satir__ikon' }, icon(ikon, { size: 22 })),
+    el('span', { class: 'satir__govde' },
+      el('span', { class: 'satir__baslik' }, baslik),
+      el('span', { class: 'satir__alt' }, alt)),
+    el('span', { class: 'satir__ok' }, icon(dis ? 'disari' : 'ileri')));
+}
+
+function araclarBolumu() {
+  const driveUrl = safeUrl(CONFIG.DRIVE.genel);
+  const satirlar = [
+    aracSatiri({ baslik: 'Fikir Havuzu', alt: 'İçerik önerileri ve paylaşım takibi', ikon: 'fikir', href: '#/fikir' }),
+    aracSatiri({ baslik: 'Atölye İhtiyaç', alt: 'Eksik malzeme ve ekipman talepleri', ikon: 'anahtar', href: '#/atolye' }),
+    aracSatiri({ baslik: 'Olası Sponsorlar', alt: 'Sponsor firma önerileri ve durumları', ikon: 'sponsor', href: '#/sponsor' }),
+    driveUrl && aracSatiri({ baslik: 'Genel Drive', alt: 'Ortak belgeler ve takım klasörü', ikon: 'klasor', href: driveUrl, dis: true }),
+  ].filter(Boolean);
+  return section({ baslik: 'Araçlar' }, el('div', { class: 'liste' }, satirlar));
+}
+
+export default {
+  title: 'Genel',
+  render(root, ctx) {
+    const { user } = ctx;
+    const bugunNo = bugun();
+    const ekip = asilEkip(user);
+    const gorevAlani = el('div', { class: 'yigin' });
+
+    root.append(
+      pageHead({
+        baslik: `Merhaba, ${ilkAd(user.adSoyad)}`,
+        aciklama: [ekip, formatUzun(bugunNo)].filter(Boolean).join(' · '),
+      }),
+      gorevAlani,
+      araclarBolumu(),
+    );
+
+    bindQuery(gorevAlani, {
+      action: 'tasks.list',
+      signal: ctx.signal,
+      iskelet: el('div', { class: 'yigin' }, skeleton('kpi', 3), skeleton('liste', 3)),
+      render({ items = [] }) {
+        const bugunGun = bugun();
+        const kendi = items.filter((g) => banaAtanan(g, user));
+        const kendiAcik = kendi.filter((g) => g.durum !== 'Tamamlandı' && g.durum !== 'İptal');
+        const ekipAcikSayi = items.filter((g) => g.durum !== 'Tamamlandı' && g.durum !== 'İptal').length;
+
+        let geciken = 0;
+        let bugunTeslim = 0;
+        let yaklasan = 0;
+        for (const g of kendiAcik) {
+          const { kod } = teslimDurumu(g, bugunGun);
+          if (kod === 'gecikti') geciken++;
+          else if (kod === 'bugun') bugunTeslim++;
+          else if (kod === 'yaklasti') yaklasan++;
+        }
+
+        const ozetSerit = kpiStrip([
+          kpi({
+            etiket: 'Açık görevlerin', deger: String(kendiAcik.length),
+            alt: ekipAcikSayi > kendiAcik.length ? `Kapsamda ${ekipAcikSayi} açık` : null,
+            href: '#/isler',
+          }),
+          kpi({
+            etiket: 'Geciken', deger: String(geciken),
+            ton: geciken ? 'danger' : '', href: '#/isler',
+          }),
+          kpi({
+            etiket: 'Yaklaşan', deger: String(yaklasan),
+            alt: bugunTeslim ? `Ayrıca ${bugunTeslim} bugün teslim` : '3 gün içinde',
+            ton: yaklasan ? 'warn' : '', href: '#/isler',
+          }),
+        ]);
+
+        const ilkBes = yaklasanSirala(kendiAcik, bugunGun).slice(0, 5);
+        const listeIcerik = ilkBes.length
+          ? el('div', { class: 'liste' }, ilkBes.map(gorevSatiri))
+          : emptyState({
+            ikon: 'isler',
+            baslik: 'Sana atanmış açık görev yok',
+            metin: ekipAcikSayi
+              ? `Kapsamındaki ekiplerde ${ekipAcikSayi} açık görev var. Tümünü İş Takip'te görebilirsin.`
+              : 'Yeni bir görev atandığında burada görünür.',
+            eylem: button({ metin: "İş Takip'e git", href: '#/isler' }),
+          });
+
+        return [
+          ozetSerit,
+          section({
+            baslik: 'Yaklaşan görevlerin',
+            eylem: button({ metin: 'Tümü', tur: 'sade', href: '#/isler' }),
+          }, listeIcerik),
+        ];
+      },
+    });
+  },
+};

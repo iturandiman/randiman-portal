@@ -1,0 +1,14 @@
+# Yerel referanslar ve başlatıcı dosyalar (GitHub Pages deploy'unu kirletmesin)
+reference/
+PROMPT.md
+CLAUDE.md
+.claude/
+baslat.cmd
+baslat.ps1
+
+# OS / Editör
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.vscode/

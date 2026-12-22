@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>İTÜ Randıman</title>
+<meta name="description" content="İTÜ Randıman Baja SAE takımının görev, atölye, sponsorluk ve içerik portalı.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.onesignal.com https://onesignal.com https://*.onesignal.com; style-src 'self' 'unsafe-inline' https://onesignal.com https://*.onesignal.com; font-src 'self'; img-src 'self' data: blob: https://*.onesignal.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://onesignal.com https://*.onesignal.com; worker-src 'self'; frame-src https://onesignal.com https://*.onesignal.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#141210">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Randıman">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="preload" href="assets/fonts/montserrat-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/anton-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/shell.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/giris.css">
+<link rel="stylesheet" href="css/profil.css">
+<link rel="stylesheet" href="css/genel.css">
+<link rel="stylesheet" href="css/departman.css">
+<link rel="stylesheet" href="css/isler.css">
+<link rel="stylesheet" href="css/mail-bulucu.css">
+<link rel="stylesheet" href="css/finans.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<button type="button" class="atla" id="atla">İçeriğe geç</button>
+<div class="bant" id="bant" role="status" hidden></div>
+<div class="kabuk" id="kabuk" data-kabuk="kapali">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div>
+    <header class="appbar" id="appbar" hidden></header>
+    <main class="icerik" id="icerik" tabindex="-1">
+      <div class="acilis"><img src="assets/logo-beyaz.svg" alt="İTÜ Randıman" width="168" height="97"><div class="acilis__cizgi" role="status" aria-label="Portal açılıyor"></div></div>
+      <noscript><p>Portalın çalışması için tarayıcında JavaScript açık olmalı.</p></noscript>
+    </main>
+  </div>
+  <nav class="tabbar" id="tabbar" aria-label="Ana gezinme" hidden></nav>
+</div>
+<div id="katmanlar"></div>
+<div class="toastlar" id="toastlar" aria-live="polite"></div>
+</body>
+</html>
