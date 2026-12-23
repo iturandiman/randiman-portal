@@ -70,9 +70,11 @@ function katilimBilgisi(ctx) {
 
 function araclarBolumu(ctx) {
   const driveUrl = safeUrl(CONFIG.DRIVE.genel);
+  const envanterUrl = safeUrl(CONFIG.LINKS.atolyeEnvanteri);
   const satirlar = [
     aracSatiri({ baslik: 'Fikir Havuzu', alt: 'İçerik önerileri ve paylaşım takibi', ikon: 'fikir', href: '#/fikir' }),
     aracSatiri({ baslik: 'Atölye İhtiyaç', alt: 'Eksik malzeme ve ekipman talepleri', ikon: 'anahtar', href: '#/atolye' }),
+    envanterUrl && aracSatiri({ baslik: 'Atölye Envanteri', alt: 'Atölyedeki eşyalar, adetleri ve fotoğrafları', ikon: 'disli', href: envanterUrl, dis: true }),
     aracSatiri({ baslik: 'Atölye Katılımı', alt: katilimBilgisi(ctx), ikon: 'saat', href: '#/katilim' }),
     aracSatiri({ baslik: 'Sponsor Öner', alt: 'Firma öner, önerilerin durumunu gör', ikon: 'sponsor', href: '#/sponsor' }),
     driveUrl && aracSatiri({ baslik: 'Genel Drive', alt: 'Ortak belgeler ve takım klasörü', ikon: 'klasor', href: driveUrl, dis: true }),

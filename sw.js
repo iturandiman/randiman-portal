@@ -1,5 +1,5 @@
 /* Uygulama kabuğu önbelleği. HER YAYINDA SURUM'u artır; artmazsa kurulu cihazlar eski dosyalarda kalır. */
-const SURUM = '1.4.0';
+const SURUM = '1.4.1';
 const ONBELLEK = `rp-kabuk-${SURUM}`;
 
 const KABUK = [

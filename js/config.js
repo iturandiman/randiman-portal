@@ -30,6 +30,7 @@ export const CONFIG = {
   },
 
   LINKS: {
+    atolyeEnvanteri: 'https://iturandiman.github.io/ATOLYE-ENVANTER/',
     basvuruFormu: 'https://docs.google.com/forms/d/e/1FAIpQLScXjAxfFl4bkLLYtLzCFENuR39rLQCtVaGqf1f4cak0nBbApw/viewform',
     uyeBilgiFormu: 'https://docs.google.com/forms/d/e/1FAIpQLSceblJ6-XFV92-CBJHKbFG-LMW-Jpm-1gmwZ3eGRBzqo6e1xA/viewform',
     instagram: 'https://www.instagram.com/iturandiman/',
