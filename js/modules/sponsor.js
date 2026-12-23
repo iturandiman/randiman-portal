@@ -6,7 +6,7 @@ import { el, icon, mount, safeUrl } from '../core/dom.js';
 import { hrefFor } from '../core/router.js';
 import { invalidate, mutate, peek, query } from '../core/store.js';
 import { sil } from '../core/sil.js';
-import { alanAdi, durumTonu, isOrgYetkili, kendiKaydi, normMetin, oncelikTonu, sirketIdUret, VARSAYILAN_SECENEKLER } from '../core/teams.js';
+import { alanAdi, durumTonu, isOrgYetkili, normMetin, oncelikTonu, sirketIdUret, VARSAYILAN_SECENEKLER } from '../core/teams.js';
 import { badge, bindQuery, busy, button, confirm, emptyState, extLink, field, formSheet, infoList, notice, openSheet, pageHead, searchBox, silBolumu, toast } from '../core/ui.js';
 
 async function secenekleriAl(ctx) {
@@ -51,7 +51,7 @@ function mukerrerBul(liste, firmaAd, webAd) {
 function mukerrerNotu(eslesme, yetkili) {
   if (!eslesme) return null;
   const { item, eslesme: tur } = eslesme;
-  const metin = `Bu firma zaten listede: ${item.firma}${tur === 'web' ? ' (aynı web sitesi).' : '.'}`;
+  const metin = `Bu firma zaten listede: ${item.firma}${tur === 'web' ? ' (aynı web sitesi).' : item.firma.endsWith('.') ? '' : '.'}`;
   const icerik = el('div', { class: 'yigin yigin--dar' },
     el('span', null, metin),
     yetkili && item.sirketId && el('a', { href: hrefFor(`sirket/${item.sirketId}`) }, 'Şirket sayfasını aç'));
@@ -222,7 +222,7 @@ async function openDetail(ctx, item, iletisimGizli) {
     { etiket: 'Tarih', deger: item.tarih },
   ]);
 
-  const silici = (adim) => (adim === 'sil' ? sil('sirket', item.id) : sirketSilinsinMi(item, item.kisiSayisi));
+  const silici = (adim) => (adim === 'sil' ? sil('sirket', item.id, { ad: item.firma }) : sirketSilinsinMi(item, item.kisiSayisi));
   const ustIcerik = el('div', { class: 'yigin' }, ozet, sirketBaglanti, gizliNot, bilgiler);
 
   if (!yetkili) {
@@ -230,7 +230,7 @@ async function openDetail(ctx, item, iletisimGizli) {
       title: item.firma,
       subtitle: item.sektor,
       size: 'lg',
-      body: (s) => el('div', { class: 'yigin' }, ustIcerik, kendiKaydi(user, item.arastiran) && silBolumu(s, silici)),
+      body: (s) => el('div', { class: 'yigin' }, ustIcerik, item.silinebilir && silBolumu(s, silici)),
     });
     return null;
   }
@@ -304,7 +304,7 @@ export default {
       bag.ciz();
     };
 
-    const sheetUrl = safeUrl(CONFIG.SHEETS.sponsor);
+    const sheetUrl = isOrgYetkili(ctx.user) && safeUrl(CONFIG.SHEETS.sponsor); // iletişim bilgisi içerir
 
     root.append(
       pageHead({

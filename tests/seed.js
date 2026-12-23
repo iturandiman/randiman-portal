@@ -51,7 +51,7 @@ function olustur() {
   let gn = 0;
   const gorev = (ekip, ad, son, durum, ek = {}) => ({
     id: no('G', ++gn), ekip, gorev: ad, aciklama: '', sorumlular: [], atayan: 'Cem Alkan', sonTarih: son === null ? '' : D.format(son),
-    durum, bitisTarihi: '', oncelik: 'Orta', not: '', puanlama: null, denetleyen: '', geriBildirim: '', sonGuncelleme: `${g(-2)} 18:04`, baslangic: son === null ? g(-4) : D.format(son - 3 - (gn * 5) % 13), ...ek,
+    durum, bitisTarihi: '', oncelik: 'Orta', not: '', denetleyen: '', geriBildirim: '', sonGuncelleme: `${g(-2)} 18:04`, baslangic: son === null ? g(-4) : D.format(son - 3 - (gn * 5) % 13), ...ek,
   });
   const [SASI, TASIT, GUC, ORG, YK, TUM] = T.EKIP_ADLARI;
   const ELK = 'Elektronik & Yazılım'; // İş Takip'ten kaldırılan ekip: satırları kalır, kimseye görünmez
@@ -61,7 +61,7 @@ function olustur() {
     gorev(SASI, 'Roll cage kaynak kontrol listesi', b, 'Yapılıyor', { sorumlular: ['Kerem Ulusoy'], oncelik: 'Acil' }),
     gorev(SASI, 'Alt tabla sacı lazer kesim dosyası', b - 1, 'Sorun Yaşandı', { sorumlular: ['Aylin Taşkın'], not: 'Kesimci DXF sürümünü açamadı.' }),
     gorev(SASI, 'Koltuk bağlantı ayakları', b - 12, 'Beklemede', { sorumlular: ['Kerem Ulusoy'] }),
-    gorev(SASI, 'Pedal kutusu ölçü alma', b - 6, 'Tamamlandı', { bitisTarihi: g(-7), puanlama: 5, denetleyen: 'Selin Karaca', geriBildirim: 'Ölçüler net, teşekkürler.' }),
+    gorev(SASI, 'Pedal kutusu ölçü alma', b - 6, 'Tamamlandı', { bitisTarihi: g(-7), denetleyen: 'Selin Karaca', geriBildirim: 'Ölçüler net, teşekkürler.' }),
     gorev(SASI, 'Eski kaporta sökümü', b + 2, 'İptal'),
     gorev(SASI, 'Boya firması araştırması', null, 'Beklemede'),
     // Aynı haftada dörtten fazla görev: "N görev daha"
@@ -132,7 +132,25 @@ function olustur() {
     bildirim(-1, 'hatirlatma', 'Yarışma kayıt ücreti onayı', '5 gün kaldı', 'rol', 'YK', '#/isler'),
   ].reverse();
 
-  return { uyeler: UYELER.map((u) => ({ ...u })), gorevler, fikirler, ihtiyaclar, sponsorlar, kisiler, hareketler, bildirimler };
+  // Katılım: son 25 gün, bugün hariç. uye.guc ve yk.uye'nin kaydı yoktur.
+  let vn = 0;
+  const katilim = [];
+  const katil = (nickname, gun, giris = '', cikis = '', not = '', ekleyen = 'Cem Alkan') => {
+    const u = UYELER.find((x) => x.nickname === nickname);
+    katilim.push({ id: no('V', ++vn), nickname, kisi: u.adSoyad, ekip: T.asilEkip(u), tarih: g(gun), giris, cikis, not, ekleyen, kayitZamani: `${g(gun)} 23:10` });
+  };
+  katil('uye.sasi', -1, '18:00', '22:30', 'Ön kule kaynağı', 'Kerem Ulusoy');
+  katil('kaptan.sasi', -1, '18:00', '', '<b>Kalıp</b> & "döküm"');
+  ['uye.sasi', 'kaptan.sasi', 'uye.tasit', 'kaptan.mekanik', 'uye.elektronik', 'kaptan.elektronik', 'uye.org', 'kaptan.org', 'yk', 'pasif'].forEach((n, i) => {
+    for (let gun = -25; gun < 0; gun++) {
+      const t = (gun + 25) * 7 + i * 3;
+      if (t % (3 + (i % 3)) || (n === 'pasif' && gun > -12)) continue;
+      if (t % 4 === 1) katil(n, gun); // saati girilmemiş
+      else katil(n, gun, `${13 + (t % 6)}:${t % 2 ? '30' : '00'}`, t % 5 ? `${20 + (t % 3)}:15` : '01:30');
+    }
+  });
+
+  return { katilim: katilim.filter((x, i) => katilim.findIndex((y) => y.nickname === x.nickname && y.tarih === x.tarih) === i), uyeler: UYELER.map((u) => ({ ...u })), gorevler, fikirler, ihtiyaclar, sponsorlar, kisiler, hareketler, bildirimler };
 }
 
 // ---------- gas-mock tabloları ----------
@@ -151,6 +169,7 @@ const BASLIKLAR = {
   Uyeler: ['Nickname', 'Sifre', 'Ad_Soyad', 'Ana_Departman', 'Alt_Departman', 'Rol', 'Aktif'],
   Isler: ['ID', 'Ekip', 'Görev', 'Açıklama', 'Sorumlular', 'Atayan', 'Son_Tarih', 'Durum', 'Bitiş_Tarihi', 'Öncelik', 'Not', 'Puanlama', 'Denetleyen', 'Geri_Bildirim', 'Son_Güncelleme', 'Başlangıç_Tarihi'],
   Bildirimler: ['ID', 'Tarih', 'Tur', 'Baslik', 'Mesaj', 'Hedef_Tur', 'Hedef', 'Baglanti', 'Olusturan'],
+  Katilim: ['ID', 'Nickname', 'Kisi', 'Ekip', 'Tarih', 'Giris', 'Cikis', 'Not', 'Ekleyen', 'Kayit_Zamani'],
   Finans: ['ID', 'Tarih', 'Tur', 'Kaynak_Kasa', 'Hedef_Kasa', 'Tutar', 'Fis_Durumu', 'Kategori', 'Aciklama', 'Yapan', 'Fis_Linki', 'Ekleyen', 'Kayit_Zamani', 'Durum', 'Iptal_Eden', 'Iptal_Zamani', 'Iptal_Nedeni'],
 };
 
@@ -162,8 +181,9 @@ function tablolar(v = olustur()) {
     'Firma Listesi': ters(v.sponsorlar, (x) => SPONSOR_ALANLARI.map((a) => x[a])),
     Sirket_Kisileri: ters(v.kisiler, (x) => [x.id, x.sirketId, x.sirket, x.adSoyad, x.eposta, x.gorev, x.kaynak, x.telefon, x.linkedin, x.durum, x.not, x.ekleyen, x.tarih, x.sonGuncelleme]),
     Uyeler: v.uyeler.map((x) => [x.nickname, x.sifre, x.adSoyad, x.anaDepartman, x.altDepartman, x.rol, x.aktif]),
-    Isler: ters(v.gorevler, (x) => [x.id, x.ekip, x.gorev, x.aciklama, x.sorumlular.join(', '), x.atayan, x.sonTarih, x.durum, x.bitisTarihi, x.oncelik, x.not, x.puanlama == null ? '' : String(x.puanlama), x.denetleyen, x.geriBildirim, x.sonGuncelleme, x.baslangic]),
+    Isler: ters(v.gorevler, (x) => [x.id, x.ekip, x.gorev, x.aciklama, x.sorumlular.join(', '), x.atayan, x.sonTarih, x.durum, x.bitisTarihi, x.oncelik, x.not, '', x.denetleyen, x.geriBildirim, x.sonGuncelleme, x.baslangic]),
     Bildirimler: ters(v.bildirimler, (x) => [x.id, x.tarih, x.tur, x.baslik, x.mesaj, x.hedefTur, x.hedef, x.baglanti, x.olusturan]),
+    Katilim: v.katilim.map((x) => [x.id, x.nickname, x.kisi, x.ekip, x.tarih, x.giris, x.cikis, x.not, x.ekleyen, x.kayitZamani]),
     Finans: ters(v.hareketler, (x) => [x.id, x.tarih, x.tur, x.kaynakKasa, x.hedefKasa, x.tutar / 100, x.fisDurumu, x.kategori, x.aciklama, x.yapan, x.fisLinki, x.ekleyen, x.kayitZamani, x.durum, x.iptalEden, x.iptalZamani, x.iptalNedeni]),
   };
 }
@@ -185,10 +205,10 @@ function kur(gas, { hazir = true } = {}) {
   dosya(DOSYA.sponsor, 'Olası Sponsor Listesi', hazir ? ['Firma Listesi', 'Sirket_Kisileri'] : ['Firma Listesi']);
   if (!hazir) return gas;
   dosya(DOSYA.uyeler, 'Uyeler (özel)', ['Uyeler']);
-  dosya(DOSYA.portal, 'Randıman Portal', ['Isler', 'Bildirimler']);
+  dosya(DOSYA.portal, 'Randıman Portal', ['Isler', 'Bildirimler', 'Katilim']);
   dosya(DOSYA.finans, 'Randıman Finans', ['Finans']);
   gas.ozellikler({
-    UYELER_SHEET_ID: DOSYA.uyeler, PORTAL_SHEET_ID: DOSYA.portal, FINANS_SHEET_ID: DOSYA.finans,
+    YK_DRIVE_URL: 'https://drive.google.com/drive/folders/deneme-yk', UYELER_SHEET_ID: DOSYA.uyeler, PORTAL_SHEET_ID: DOSYA.portal, FINANS_SHEET_ID: DOSYA.finans,
     TOKEN_SECRET: 'test-imza-anahtari-0123456789-0123456789', APP_URL: 'http://127.0.0.1/randiman-portal/',
   });
   return gas;

@@ -5,7 +5,7 @@ import { kurulumDurumu, kurulumIste, onKurulumChange, onPushChange, pushDurumu, 
 import { local } from '../core/store.js';
 import { silmeleriBitir } from '../core/sil.js';
 import { asilEkip } from '../core/teams.js';
-import { badge, busy, button, confirm, infoList, notice, openSheet, pageHead, personMark, section, toast } from '../core/ui.js';
+import { badge, busy, button, confirm, infoList, notice, openSheet, pageHead, personMark, section, segment, toast } from '../core/ui.js';
 
 const IOS_ADIMLARI = [
   { ikon: 'paylas', baslik: 'Paylaş simgesine dokun', alt: 'Safari\'de ekranın altında (iPad\'de üstte) durur.' },
@@ -107,6 +107,8 @@ async function cikis() {
   if (evet) { await silmeleriBitir(); await logout(); }
 }
 
+const TEMALAR = [{ deger: 'sistem', metin: 'Sistem' }, { deger: 'acik', metin: 'Aydınlık' }, { deger: 'koyu', metin: 'Koyu' }];
+
 export default {
   title: 'Profil',
   render(root, ctx) {
@@ -134,6 +136,9 @@ export default {
             ])),
           button({ metin: 'Çıkış yap', ikon: 'cikis', tur: 'tehlike', onClick: cikis, sinif: 'pf-cikis' })),
         el('div', { class: 'pf-sutun' },
+          section({ baslik: 'Görünüm' }, el('div', { class: 'kart yigin yigin--dar' },
+            segment({ etiket: 'Tema', deger: window.rpTema.secim(), secenekler: TEMALAR, onChange: (v) => window.rpTema.ayarla(v) }).el,
+            el('p', { class: 'soluk kucuk' }, 'Sistem, telefonunun ya da bilgisayarının temasını izler.'))),
           section({ baslik: 'Bildirimler' }, bildirim),
           section({ baslik: 'Uygulama' }, kurulum))));
 

@@ -1,7 +1,7 @@
 /** Departman ekranı: ekip KPI özeti, İş Takip görünümleri, rol bazlı araçlar ve Drive bağlantıları. */
 import { CONFIG } from '../config.js';
 import { bugun, teslimDurumu } from '../core/dates.js';
-import { el, icon, safeUrl } from '../core/dom.js';
+import { el, icon, mount, safeUrl } from '../core/dom.js';
 import { hrefFor } from '../core/router.js';
 import { asilEkip, EKIP_ADLARI, isOrgYetkili, isYK } from '../core/teams.js';
 import { badge, bindQuery, button, kpi, kpiStrip, pageHead, section, skeleton } from '../core/ui.js';
@@ -15,14 +15,13 @@ function baglantiSatiri({ baslik, alt, ikon, href, dis = false }) {
     el('span', { class: 'satir__ok' }, icon(dis ? 'disari' : 'ileri')));
 }
 
-function driveSatirlari(user) {
+function driveSatirlari(user, ykDrive) {
   const yk = isYK(user);
   const adaylar = yk ? [
     { baslik: 'Genel Drive', alt: 'Ortak takım klasörü', url: CONFIG.DRIVE.genel },
     { baslik: 'Mekanik Drive', alt: 'Şasi, taşıt dinamiği ve güç aktarım', url: CONFIG.DRIVE.mekanik },
     { baslik: 'Elektronik & Yazılım Drive', alt: 'Devre, yazılım ve telemetri', url: CONFIG.DRIVE.elektronik },
     { baslik: 'PR / Etkinlik Drive', alt: 'Organizasyon, içerik ve etkinlik', url: CONFIG.DRIVE.organizasyon },
-    { baslik: 'Yönetim Kurulu Drive', alt: 'YK toplantı ve yönetim belgeleri', url: CONFIG.DRIVE.yk },
   ] : user.anaDepartman === 'Mekanik' ? [
     { baslik: 'Mekanik Drive', alt: 'Departman çizim ve klasörleri', url: CONFIG.DRIVE.mekanik },
   ] : user.anaDepartman === 'Elektronik & Yazılım' ? [
@@ -30,6 +29,9 @@ function driveSatirlari(user) {
   ] : user.anaDepartman === 'Organizasyon' ? [
     { baslik: 'PR / Etkinlik Drive', alt: 'Organizasyon, içerik ve etkinlik dosyaları', url: CONFIG.DRIVE.organizasyon },
   ] : [];
+
+  // Adresi yalnızca YK ve kaptana sunucu gönderir.
+  if (ykDrive) adaylar.push({ baslik: 'Yönetim Kurulu Drive', alt: 'YK toplantı ve yönetim belgeleri', url: ykDrive });
 
   return adaylar
     .filter((d) => safeUrl(d.url))
@@ -97,6 +99,7 @@ export default {
         baglantiSatiri({ baslik: 'Liste görünümü', alt: 'Filtrele, ara ve durum güncelle', ikon: 'isler', href: hrefFor('isler', { gorunum: 'liste' }) }),
         baglantiSatiri({ baslik: 'Haftalık plan', alt: 'Ekiplerin haftalık iş dağılımı', ikon: 'haftalik', href: hrefFor('isler', { gorunum: 'haftalik' }) }),
         baglantiSatiri({ baslik: 'Aylık takvim', alt: 'Teslim tarihlerini takvimde gör', ikon: 'takvim', href: hrefFor('isler', { gorunum: 'aylik' }) }),
+        baglantiSatiri({ baslik: 'Çizelge', alt: 'Kim, ne zamandan ne zamana', ikon: 'cizelge', href: hrefFor('isler', { gorunum: 'cizelge' }) }),
       ]));
 
     const araclar = aracSatirlari(user);
@@ -104,17 +107,23 @@ export default {
       ? section({ baslik: yk ? 'Yönetim ve takım araçları' : 'Organizasyon araçları' }, el('div', { class: 'liste' }, araclar))
       : null;
 
-    const drivelar = driveSatirlari(user);
-    const driveBolumu = drivelar.length
-      ? section({ baslik: yk ? 'Departman Drive klasörleri' : 'Drive' }, el('div', { class: 'liste' }, drivelar))
-      : null;
-
-    const altBolumler = [isTakipBolumu, aracBolumu, driveBolumu].filter(Boolean);
+    const altKutu = el('div');
+    const altCiz = (ykDrive) => {
+      const drivelar = driveSatirlari(user, ykDrive);
+      const driveBolumu = drivelar.length
+        ? section({ baslik: yk ? 'Departman Drive klasörleri' : 'Drive' }, el('div', { class: 'liste' }, drivelar))
+        : null;
+      const altBolumler = [isTakipBolumu, aracBolumu, driveBolumu].filter(Boolean);
+      altKutu.className = altBolumler.length > 1 ? 'dp-izgara' : 'dp-tek';
+      mount(altKutu, altBolumler);
+    };
+    altCiz('');
+    ctx.bootstrap().then((b) => { if (b.ykDrive && !ctx.signal.aborted) altCiz(b.ykDrive); }).catch(() => {});
 
     root.append(
       pageHead({ baslik, aciklama }),
       gorevAlani,
-      el('div', { class: altBolumler.length > 1 ? 'dp-izgara' : 'dp-tek' }, altBolumler),
+      altKutu,
     );
 
     bindQuery(gorevAlani, {

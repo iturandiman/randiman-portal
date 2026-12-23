@@ -2,7 +2,7 @@
 import { getUser } from './auth.js';
 import { clear, el } from './dom.js';
 import { isOrgYetkili, isYK } from './teams.js';
-import { button, closeAllSheets, emptyState, skeleton } from './ui.js';
+import { button, closeAllSheets, ekrandanCikilsinMi, ekranKirli, ekranTaslagiBirak, emptyState, skeleton } from './ui.js';
 
 /** izin: 'misafir' | 'herkes' | 'uye' | (user) => boolean */
 const ROTALAR = {
@@ -11,6 +11,7 @@ const ROTALAR = {
   genel: { yukle: () => import('../modules/genel.js'), izin: 'uye', ad: 'Genel', ikon: 'ana', sekme: 'genel' },
   fikir: { yukle: () => import('../modules/fikir.js'), izin: 'uye', ad: 'Fikir Havuzu', ikon: 'fikir', sekme: 'genel', ust: 'genel' },
   atolye: { yukle: () => import('../modules/atolye.js'), izin: 'uye', ad: 'Atölye İhtiyaç', ikon: 'anahtar', sekme: 'genel', ust: 'genel' },
+  katilim: { yukle: () => import('../modules/katilim.js'), izin: 'uye', ad: 'Atölye Katılımı', ikon: 'saat', sekme: 'genel', ust: 'genel' },
   sponsor: { yukle: () => import('../modules/sponsor.js'), izin: 'uye', ad: 'Sponsor Öner', ikon: 'sponsor', sekme: 'genel', ust: 'genel' },
   departman: { yukle: () => import('../modules/departman.js'), izin: 'uye', ad: 'Departman', ikon: 'departman', sekme: 'departman' },
   isler: { yukle: () => import('../modules/isler/index.js'), izin: 'uye', ad: 'İş Takip', ikon: 'isler', sekme: 'departman', ust: 'departman' },
@@ -26,6 +27,22 @@ let ayar;
 let aktif = null; // { ad, params, query, denetim, modul, temizle, ctx }
 let sayac = 0;
 let donus = ''; // girişten sonra açılacak adres
+let sira = 0; // ekrandaki geçmiş kaydının sırası; geri mi ileri mi gidildiği buradan anlaşılır
+
+const kayitSirasi = () => (history.state && history.state.rpSira != null ? history.state.rpSira : null);
+function siraYaz() {
+  const s = kayitSirasi();
+  if (s != null) { sira = s; return; }
+  sira++;
+  history.replaceState({ ...history.state, rpSira: sira }, '');
+}
+/** Geçmişte adım atar; adres değişince döner. */
+const gecmisteGit = (adim) => new Promise((bitti) => {
+  const son = () => { clearTimeout(zaman); removeEventListener('popstate', son); bitti(); };
+  const zaman = setTimeout(son, 600);
+  addEventListener('popstate', son);
+  history.go(adim);
+});
 
 const coz = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
 
@@ -63,7 +80,7 @@ export async function navigate(yol, { replace = false, query } = {}) {
   await closeAllSheets(); // açık pencerenin geçmiş kaydı temizlenmeden adres değişmesin
   if (location.hash === hedef) return;
   if (replace) {
-    history.replaceState(null, '', hedef);
+    history.replaceState({ rpSira: sira }, '', hedef);
     await uygula();
   } else location.hash = hedef;
 }
@@ -87,7 +104,32 @@ function baglam(ad, params, query, signal) {
   };
 }
 
+let soruluyor = false;
+/** Kaydedilmemiş değişiklik varken adres değişti: aynı geçmiş kaydına dönülür, onaylanırsa gidilir. Geri tuşu sonrasında da olağan çalışır. */
+async function cikisiOnayla(hedef) {
+  const bu = aktif;
+  const s = kayitSirasi();
+  const adim = s == null ? 1 : s - sira; // sırasız kayıt yeni açılan bağlantıdır
+  if (adim) await gecmisteGit(-adim);
+  if (aktif !== bu) return;
+  if (location.hash !== bu.adres) history.pushState({ rpSira: sira }, '', bu.adres);
+  if (soruluyor) return;
+  soruluyor = true;
+  const cik = await ekrandanCikilsinMi();
+  soruluyor = false;
+  if (aktif !== bu) return;
+  if (cik) {
+    ekranTaslagiBirak();
+    if (s != null && adim) await gecmisteGit(adim); else await navigate(hedef.replace(/^#\/?/, '') || 'genel');
+  } else if (aktif && aktif.modul && aktif.modul.onQuery) aktif.modul.onQuery(aktif.ctx); // seçilip vazgeçilen tarih geri yazılsın
+}
+
 async function uygula(zorla = false) {
+  if (!zorla && aktif && ekranKirli()) {
+    if (location.hash !== aktif.adres) cikisiOnayla(location.hash);
+    return;
+  }
+  siraYaz();
   const { ad, param, query } = ayristir(location.hash);
   const user = getUser();
   const r = ROTALAR[ad];
@@ -110,6 +152,7 @@ async function uygula(zorla = false) {
     if (JSON.stringify(aktif.query) === JSON.stringify(query)) return;
     if (aktif.modul && aktif.modul.onQuery) {
       aktif.query = query;
+      aktif.adres = location.hash;
       Object.assign(aktif.ctx, { query });
       ayar.onRoute(currentRoute());
       aktif.modul.onQuery(aktif.ctx);
@@ -120,7 +163,7 @@ async function uygula(zorla = false) {
   birak();
   const benim = ++sayac;
   const denetim = new AbortController();
-  const bu = aktif = { ad, params, query, denetim, modul: null, temizle: null, ctx: baglam(ad, params, query, denetim.signal) };
+  const bu = aktif = { ad, params, query, adres: location.hash, denetim, modul: null, temizle: null, ctx: baglam(ad, params, query, denetim.signal) };
   const guncel = () => benim === sayac && aktif === bu;
   ayar.onRoute(currentRoute());
   window.scrollTo(0, 0);
@@ -163,7 +206,7 @@ async function uygula(zorla = false) {
 export function startRouter({ root, onRoute, bootstrap }) {
   kok = root;
   ayar = { onRoute, bootstrap };
-  if (history.state && history.state.rpSheet) history.replaceState(null, ''); // sayfa açık pencereyle yenilendi
+  if (history.state && history.state.rpSheet) history.replaceState(kayitSirasi() == null ? null : { rpSira: kayitSirasi() }, ''); // sayfa açık pencereyle yenilendi
   addEventListener('hashchange', () => uygula());
   // Açık pencere içindeki uygulama bağlantıları önce pencereyi kapatır.
   document.addEventListener('click', (e) => {
@@ -180,6 +223,6 @@ export async function oturumDegisti({ cikis = false } = {}) {
   birak();
   await closeAllSheets();
   // Bilerek çıkıldıysa sonraki kullanıcı eski ekrana dönmez; oturum düştüyse dönülür.
-  if (cikis) { donus = ''; history.replaceState(null, '', '#/giris'); }
+  if (cikis) { donus = ''; history.replaceState({ rpSira: sira }, '', '#/giris'); }
   return uygula(true);
 }

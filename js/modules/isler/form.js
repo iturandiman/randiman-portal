@@ -120,7 +120,6 @@ const kisiOnerileri = (ctx) => Promise.resolve()
   .then((b) => b.kisiler || [], () => []);
 
 const secenekli = (liste) => liste.map((x) => ({ deger: x, metin: x }));
-const PUANLAR = ['0', '1', '2', '3', '4', '5'].map((x) => ({ deger: x, metin: `${x} / 5` }));
 
 // ---------- Oluşturma ----------
 
@@ -157,7 +156,7 @@ export async function openCreate(ctx, baslangic = {}) {
       secici.el,
       [
         { ad: 'baslangic', etiket: 'Başlangıç', tur: 'date', deger: baslangic.baslangic || ilkGun, dogrula: (v, hepsi) => (v && hepsi.sonTarih && parse(v) > parse(hepsi.sonTarih) ? 'Başlangıç son tarihten sonra olamaz.' : '') },
-        { ad: 'sonTarih', etiket: 'Son tarih', tur: 'date', deger: baslangic.sonTarih },
+        { ad: 'sonTarih', etiket: 'Son tarih', tur: 'date', deger: baslangic.sonTarih, onChange: baslangicHatasiSil },
       ],
       [
         { ad: 'oncelik', etiket: 'Öncelik', tur: 'select', zorunlu: true, deger: 'Orta', secenekler: ONCELIKLER },
@@ -184,6 +183,12 @@ export async function openCreate(ctx, baslangic = {}) {
   return sonuc.item;
 }
 
+/** Son tarih değişince başlangıç alanındaki "sonra olamaz" hatası bayatlar; gönderirken yeniden denetlenir. */
+function baslangicHatasiSil() {
+  const girdi = [...document.querySelectorAll('#katmanlar input[name="baslangic"]')].pop();
+  if (girdi) girdi.dispatchEvent(new Event('input'));
+}
+
 // ---------- Detay ve düzenleme ----------
 
 function ozet(g) {
@@ -194,14 +199,12 @@ function ozet(g) {
 }
 
 function bilgiler(g, tam) {
-  const puan = g.puanlama == null || g.puanlama === '' ? '' : `${g.puanlama} / 5`;
   return infoList([
     !tam && { etiket: 'Açıklama', deger: g.aciklama, tam: true },
     !tam && { etiket: 'Sorumlular', deger: (g.sorumlular || []).join(', '), tam: true },
     !tam && { etiket: 'Başlangıç', deger: g.baslangic },
     !tam && { etiket: 'Son tarih', deger: g.sonTarih },
     { etiket: 'Atayan', deger: g.atayan },
-    !tam && { etiket: 'Puanlama', deger: puan },
     !tam && { etiket: 'Denetleyen', deger: g.denetleyen },
     !tam && { etiket: 'Geri bildirim', deger: g.geriBildirim, tam: true },
     { etiket: 'Son güncelleme', deger: g.sonGuncelleme },
@@ -220,7 +223,7 @@ export async function openDetail(ctx, g) {
   const ilk = {
     durum: g.durum, not: g.not || '', bitisTarihi: tarihDuzelt(g.bitisTarihi),
     ekip: g.ekip, gorev: g.gorev, aciklama: g.aciklama || '', sonTarih: tarihDuzelt(g.sonTarih), baslangic: tarihDuzelt(g.baslangic), oncelik: g.oncelik,
-    puanlama: g.puanlama == null ? '' : String(g.puanlama), denetleyen: g.denetleyen || '', geriBildirim: g.geriBildirim || '',
+    denetleyen: g.denetleyen || '', geriBildirim: g.geriBildirim || '',
   };
   const secici = tam ? sorumluSecici({ ilk: g.sorumlular || [], kisiler: kisiOnerileri(ctx), ekip: g.ekip }) : null;
   let bitisAlani;
@@ -245,9 +248,8 @@ export async function openDetail(ctx, g) {
     ],
     [
       { ad: 'baslangic', etiket: 'Başlangıç', tur: 'date', deger: ilk.baslangic, dogrula: (v, hepsi) => (v && hepsi.sonTarih && parse(v) > parse(hepsi.sonTarih) ? 'Başlangıç son tarihten sonra olamaz.' : '') },
-      { ad: 'sonTarih', etiket: 'Son tarih', tur: 'date', deger: ilk.sonTarih },
+      { ad: 'sonTarih', etiket: 'Son tarih', tur: 'date', deger: ilk.sonTarih, onChange: baslangicHatasiSil },
     ],
-    { ad: 'puanlama', etiket: 'Puanlama', tur: 'select', deger: ilk.puanlama, secenekler: PUANLAR, yerTutucu: 'Puanlanmadı' },
     { ad: 'denetleyen', etiket: 'Denetleyen', enCok: 120, deger: ilk.denetleyen },
     { ad: 'geriBildirim', etiket: 'Geri bildirim', tur: 'textarea', enCok: 1000, deger: ilk.geriBildirim },
     not,
@@ -257,14 +259,13 @@ export async function openDetail(ctx, g) {
     title: tam ? 'Görevi düzenle' : g.gorev,
     subtitle: g.ekip,
     size: 'lg',
-    sil: tam ? (adim) => { if (adim === 'sil') sil('gorev', g.id); } : null,
+    sil: tam ? (adim) => { if (adim === 'sil') sil('gorev', g.id, { ad: g.gorev }); } : null,
     ust: el('div', { class: 'yigin' }, ozet(g), bilgiler(g, tam)),
     alanlar,
     submit: async (d) => {
       const govde = {};
       for (const [ad, v] of Object.entries(d)) if (ad !== 'bitisTarihi' && v !== ilk[ad]) govde[ad] = v;
       if (d.durum === 'Tamamlandı' && (govde.durum || d.bitisTarihi !== ilk.bitisTarihi)) govde.bitisTarihi = d.bitisTarihi;
-      if ('puanlama' in govde && govde.puanlama !== '') govde.puanlama = Number(govde.puanlama);
       if (secici) {
         const sorumlular = secici.al();
         if (!sorumlular) throw new ApiError('VALIDATION', 'Sorumlu adını düzelt.');
@@ -330,6 +331,7 @@ export function openDurum(g) {
     if (!item) return;
     toast(`Durum: ${durum}`, {
       sure: 6000,
+      sayac: true,
       eylem: { metin: 'Geri al', fn: () => durumYaz(item, g.durum, g.durum === 'Tamamlandı' ? g.bitisTarihi : '') },
     });
   });

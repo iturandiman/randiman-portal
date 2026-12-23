@@ -262,7 +262,7 @@ const tutarBlogu = (h, kasa) => {
 };
 
 function detayAc(ctx, h) {
-  const silici = (adim) => (adim === 'sil' ? sil('finans', h.id)
+  const silici = (adim) => (adim === 'sil' ? sil('finans', h.id, { ad: h.aciklama })
     : confirm({ title: 'Kayıt tamamen silinsin mi?', message: `${h.aciklama} (${formatTL(h.tutar)}) tablodan da kalkar. Geçmişte görünsün istiyorsan "İptal et"i kullan.`, ok: 'Evet, sil', danger: true }));
   const iptal = iptalMi(h);
   const link = h.fisLinki && (safeUrl(h.fisLinki) ? extLink(h.fisLinki, 'Fişi aç', { class: 'fn-link' }) : h.fisLinki);

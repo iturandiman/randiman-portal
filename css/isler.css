@@ -192,7 +192,7 @@
 .tk-gundem__bas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); min-height: var(--tap); margin-bottom: var(--s2); }
 .tk-gundem__gun { margin-top: var(--s3); }
 .tk-gundem__gun h3 { margin-bottom: var(--s1); color: var(--sand); font-size: var(--fs-sm); }
-.tk-gundem__gun h3.tk-bugun-metin { color: var(--orange-hover); }
+.tk-gundem__gun h3.tk-bugun-metin { color: var(--orange-ink); }
 
 /* ---------- Sorumlu seçici ---------- */
 .tk-kisiler { display: flex; flex-wrap: wrap; gap: var(--s2); }
@@ -212,6 +212,12 @@
 .tk-renk--organizasyon { --ekip: #d28e05; }
 .tk-renk--yk { --ekip: #e24d8b; }
 .tk-renk--takim { --ekip: #9887ef; }
+[data-tema="acik"] .tk-renk--sasi { --ekip: #257de0; }
+[data-tema="acik"] .tk-renk--tasit { --ekip: #e0601c; }
+[data-tema="acik"] .tk-renk--guc { --ekip: #00977a; }
+[data-tema="acik"] .tk-renk--organizasyon { --ekip: #b97a00; }
+[data-tema="acik"] .tk-renk--yk { --ekip: #d4558a; }
+[data-tema="acik"] .tk-renk--takim { --ekip: #6a4ce2; }
 .tk-cizelge { --ad: 0px; --pay: var(--s3); position: relative; padding: 0 var(--pay) var(--s2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r2); overflow: hidden; }
 .tk-cizelge__bas { display: flex; padding-top: 26px; }
 .tk-cizelge__bosluk { flex: 0 0 var(--ad); }

@@ -14,6 +14,7 @@ export const oneriMi = (x) => x.durum === 'İletişime Geçilmedi' && !x.kisiSay
 const SUZGEC = {
   '': { ad: 'Hepsi', uyar: () => true },
   oneri: { ad: 'Öneri', uyar: oneriMi },
+  bekliyor: { ad: 'Mail bekliyor', uyar: (x) => x.mailBekleyen > 0 },
   kisisiz: { ad: 'Kişisi yok', uyar: (x) => !x.kisiSayisi },
   surec: { ad: 'Görüşülüyor', uyar: (x) => ['İletişime Geçildi', 'Yanıt Bekleniyor'].includes(x.durum) },
   olumlu: { ad: 'Olumlu', uyar: (x) => x.durum === 'Olumlu' },
@@ -28,7 +29,8 @@ function satir(x) {
       el('span', { class: 'gn-satir__rozet' },
         oneri ? badge('Öneri', 'info', 'fikir') : badge(x.durum, durumTonu(x.durum)),
         badge(x.oncelik, oncelikTonu(x.oncelik), 'bayrak'),
-        x.kisiSayisi > 0 && badge(`${x.kisiSayisi} kişi`, '', 'kisiler')),
+        x.kisiSayisi > 0 && badge(`${x.kisiSayisi} kişi`, '', 'kisiler'),
+        x.mailBekleyen > 0 && badge(`${x.mailBekleyen} mail bekliyor`, 'warn', 'mail')),
       el('span', { class: 'satir__alt' },
         x.sektor && el('span', null, x.sektor),
         alanAdi(x.web) && el('span', null, alanAdi(x.web)),
@@ -36,14 +38,19 @@ function satir(x) {
     el('span', { class: 'satir__ok' }, icon('ileri')));
 }
 
+let son = null;
+
 export default {
   title: 'Şirketler',
   render(root, ctx) {
-    const durum = { ara: '', suz: '', sektor: '', sinir: SAYFA };
+    // Şirket sayfasından dönünce süzgeç yerinde durur.
+    if (!son || son.nickname !== ctx.user.nickname) son = { nickname: ctx.user.nickname, durum: { ara: '', suz: '', sektor: '', sinir: SAYFA } };
+    const { durum } = son;
     const suz = (alan, deger) => { durum[alan] = deger; durum.sinir = SAYFA; bag.ciz(); };
     const ekle = (e) => busy(e.currentTarget, () => openCreate(ctx));
 
     const arama = searchBox({ yerTutucu: 'Şirket, sektör, web sitesi ya da kişi ara', onInput: (v) => suz('ara', v) });
+    arama.input.value = durum.ara;
     const sektorSec = el('select', { class: 'girdi', 'aria-label': 'Sektör filtresi', on: { change: (e) => suz('sektor', e.target.value) } });
     const cipKutu = el('div', { class: 'sr-cipler' });
     const kutu = el('div');
@@ -93,6 +100,7 @@ export default {
         const ara = normMetin(durum.ara);
         const l = items.filter((x) => SUZGEC[durum.suz].uyar(x) && (!durum.sektor || x.sektor === durum.sektor)
           && (!ara || normMetin([x.firma, x.sektor, x.web, x.kisi, x.arastiran, x.urun, x.faaliyet].join(' ')).includes(ara)));
+        if (durum.suz === 'bekliyor') l.sort((a, b) => b.mailBekleyen - a.mailBekleyen);
         const suzgecli = !!(durum.ara || durum.suz || durum.sektor);
         if (!l.length) {
           return emptyState({ ikon: 'filtre', baslik: 'Uyan şirket yok', metin: 'Aramayı değiştir ya da şirketi listeye ekle.',

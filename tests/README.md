@@ -36,7 +36,7 @@ Hepsinin şifresi `deneme-123`. Adlar uydurmadır.
 | `yk.uye` | Üye | YK departmanı, YK yetkisi yok |
 | `pasif` | Üye | `Aktif = Hayır`, giremez |
 
-Verinin içinde bilinçli XSS metinleri, dörtten fazla görevli hafta, tarihsiz, geciken ve iptal görevler vardır.
+Verinin içinde bilinçli XSS metinleri, dörtten fazla görevli hafta, tarihsiz, geciken ve iptal görevler, son 25 güne yayılmış atölye katılımı (saatsiz günler, gece yarısını aşan ve pasif üyenin kayıtları dahil) vardır. `uye.guc` ve `yk.uye`nin katılım kaydı yoktur.
 
 ## Yardımcı adresler
 

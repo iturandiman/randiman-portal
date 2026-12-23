@@ -1,0 +1,67 @@
+/* Atölye katılımı. Sınıf öneki: kt- */
+.kt-kok, .kt-govde { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+.kt-kok { max-width: 860px; }
+
+/* ---------- Kendi dökümü ---------- */
+.kt-ozet .kpi__deger { font-size: 1.875rem; }
+.kt-ozet .kpi__alt { font-size: var(--fs-sm); }
+.kt-gunum { align-items: flex-start; }
+.kt-sure { flex: none; margin-left: auto; text-align: right; white-space: nowrap; }
+.kt-not { display: block; margin-top: var(--s1); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+
+/* ---------- Gün ---------- */
+.kt-gezin { display: flex; align-items: center; gap: var(--s2); }
+.kt-gezin > .girdi { flex: 1; max-width: 260px; }
+.kt-gun { display: flex; flex-direction: column; gap: var(--s4); }
+.kt-arac { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
+.kt-bas { flex: 1 1 200px; min-width: 0; }
+.kt-sayac { color: var(--sand); }
+.kt-sayac > b { color: var(--ink); font-size: var(--fs-lg); }
+.kt-grup { display: flex; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s2); font: 700 var(--fs-md)/1.4 var(--font-body); }
+.kt-ust { display: flex; align-items: center; gap: var(--s3); min-height: 60px; padding: var(--s2) var(--s4); }
+.kt-kisi:not(.kt-kisi--acik) > .kt-ust { cursor: pointer; }
+.kt-kisi:not(.kt-kisi--acik) > .kt-ust:hover { background: var(--surface-2); }
+.kt-ad__ek { flex-basis: 100%; color: var(--muted); font-size: var(--fs-sm); }
+.kt-ad { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); min-width: 0; }
+.kt-anahtar {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-width: 96px; min-height: var(--tap); padding: 0 var(--s3);
+  border: 1px solid var(--border-strong); border-radius: var(--r1); background: none; color: var(--sand); font-size: var(--fs-sm); font-weight: 700;
+}
+.kt-anahtar:hover { background: var(--surface-3); }
+.kt-anahtar > .ikon { width: 16px; height: 16px; display: none; }
+.kt-anahtar[aria-checked="true"] { background: var(--sand); border-color: var(--sand); color: var(--on-sand); }
+.kt-anahtar[aria-checked="true"] > .ikon { display: block; }
+.kt-kisi--degisti { box-shadow: inset 3px 0 var(--orange); }
+.kt-detay { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: var(--s2) var(--s3); padding: 0 var(--s4) var(--s3); }
+.kt-detay[hidden] { display: none; }
+.kt-saat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kt-detay__sure { align-self: center; color: var(--sand); font-size: var(--fs-sm); font-weight: 600; }
+.kt-detay > .btn { justify-self: end; grid-column: 2; }
+.kt-detay > .girdi { grid-column: 1 / -1; }
+.kt-hata { padding: 0 var(--s4) var(--s3); }
+/* Klavyeyle ya da hatadan odaklanan alan yapışkan çubuğun altında kalmasın. */
+html:has(.kt-kaydet) { scroll-padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 96px); }
+.kt-kaydet {
+  position: sticky; bottom: calc(var(--tabbar-h) + var(--safe-b) + var(--s2)); z-index: 5; display: flex; align-items: center; gap: var(--s3);
+  padding: var(--s2) var(--s2) var(--s2) var(--s4); background: var(--surface-3); border: 1px solid var(--border-strong); border-radius: var(--r2);
+}
+.kt-kaydet > .btn { min-width: 128px; }
+.kt-kaydet--acik { border-color: var(--orange); }
+
+/* ---------- Toplam ---------- */
+.kt-suzgec { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); }
+.kt-suzgec > .girdi-sar { grid-column: 1 / -1; }
+.kt-suzgec > select[hidden] { display: none; }
+.kt-ozetsatir { margin-bottom: var(--s2); }
+.kt-toplam__ust { display: flex; align-items: baseline; gap: var(--s3); }
+.kt-cubuk { display: block; height: 6px; margin: var(--s2) 0; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.kt-cubuk > i { display: block; height: 100%; border-radius: 3px; background: var(--sand); }
+
+@media (min-width: 768px) {
+  html:has(.kt-kaydet) { scroll-padding-bottom: 112px; }
+  .kt-kaydet { bottom: var(--s4); }
+  .kt-detay { grid-template-columns: 130px 130px minmax(0, 1fr) auto; padding-left: calc(36px + var(--s4) + var(--s3)); }
+  .kt-detay > .btn { grid-column: 4; }
+  .kt-suzgec { grid-template-columns: minmax(0, 1fr) 220px auto; }
+  .kt-suzgec > .girdi-sar { grid-column: auto; }
+}

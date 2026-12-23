@@ -135,7 +135,7 @@
 }
 .sk-kopya > span { min-width: 0; }
 .sk-kopya > .ikon { width: 17px; height: 17px; color: var(--sand); }
-.sk-kopya:hover, .sk-kopya:hover > .ikon { color: var(--orange-hover); }
+.sk-kopya:hover, .sk-kopya:hover > .ikon { color: var(--orange-ink); }
 .sk-kisi__durum { grid-area: durum; }
 .sk-durum { display: inline-flex; align-items: center; gap: var(--s1); min-width: var(--tap); min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--sand); }
 .sk-durum:hover .rozet { border-color: var(--sand); }
@@ -159,7 +159,7 @@
 .sk-ikon--warn { color: var(--warn-ink); }
 .sk-ikon--danger { color: var(--danger-ink); }
 .sk-ikon--info { color: var(--info-ink); }
-.sk-ikon--orange { color: var(--orange-hover); }
+.sk-ikon--orange { color: var(--orange-ink); }
 
 @media (min-width: 768px) {
   .sk-ozet { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 640px; }

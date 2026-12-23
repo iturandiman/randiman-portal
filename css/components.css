@@ -79,7 +79,7 @@ a.satir:focus-visible, button.satir:focus-visible { outline-offset: -2px; }
 .satir__govde { flex: 1; min-width: 0; }
 .satir__baslik { display: block; font-weight: 700; overflow-wrap: anywhere; }
 .satir__alt { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); margin-top: 2px; color: var(--muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.satir__ikon { color: var(--orange); }
+.satir__ikon { color: var(--orange-ink); }
 .satir__ok { color: var(--muted); }
 
 /* ---------- KPI şeridi: tek panel, ince çizgiyle bölünür ---------- */
@@ -118,7 +118,7 @@ a.kpi:focus-visible, button.kpi:focus-visible { outline-offset: -3px; }
 .rozet--warn { background: var(--warn-soft); border-color: var(--warn); color: var(--warn-ink); }
 .rozet--danger { background: var(--danger-soft); border-color: var(--danger); color: var(--danger-ink); }
 .rozet--info { background: var(--info-soft); border-color: var(--info); color: var(--info-ink); }
-.rozet--orange { background: var(--orange-soft); border-color: var(--orange); color: var(--orange-hover); }
+.rozet--orange { background: var(--orange-soft); border-color: var(--orange); color: var(--orange-ink); }
 
 /* ---------- Kişi simgesi ---------- */
 .simge {
@@ -148,7 +148,7 @@ select.girdi {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='%23C9A77C' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 10px center; background-size: 20px;
 }
-input[type="date"].girdi { font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none; }
+input[type="date"].girdi, input[type="time"].girdi { font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none; }
 input[type="search"]::-webkit-search-cancel-button { filter: invert(.7); }
 .girdi::placeholder { color: var(--muted); opacity: 1; }
 .girdi:hover { border-color: var(--sand); }
@@ -174,7 +174,7 @@ input[type="search"]::-webkit-search-cancel-button { filter: invert(.7); }
   font-size: var(--fs-sm); font-weight: 700; text-align: left;
 }
 .chip:hover { background: var(--surface-2); color: var(--ink); }
-.chip[aria-checked="true"], .chip[aria-pressed="true"] { background: var(--sand); border-color: var(--sand); color: #0E0D0C; }
+.chip[aria-checked="true"], .chip[aria-pressed="true"] { background: var(--sand); border-color: var(--sand); color: var(--on-sand); }
 .chip__sayi { font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ---------- Bölmeli seçim (görünüm değiştirici) ---------- */
@@ -237,7 +237,7 @@ input[type="search"]::-webkit-search-cancel-button { filter: invert(.7); }
 
 /* ---------- Sheet (mobil) / Modal (masaüstü) ---------- */
 .katman { position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: var(--klavye, 0px); }
-.katman__perde { position: absolute; inset: 0; background: rgba(5, 4, 3, .72); animation: belir var(--t-med) both; }
+.katman__perde { position: absolute; inset: 0; background: var(--perde); animation: belir var(--t-med) both; }
 .sheet {
   position: relative; display: flex; flex-direction: column; width: 100%; min-width: 0;
   max-height: calc(100vh - var(--safe-t) - 28px);
@@ -287,7 +287,7 @@ input[type="search"]::-webkit-search-cancel-button { filter: invert(.7); }
 @keyframes toast-gir { from { opacity: 0; transform: translateY(-12px); } }
 /* Pencere açıkken üstte başlığı, altta kaydet düğmesini örtmesin. */
 body:has(.katman) .toastlar { top: auto; bottom: calc(var(--safe-b) + var(--klavye, 0px) + 88px); }
-body:has(.katman) .toast:not(:last-child) { display: none; }
+body:has(.katman) .toast:not(:last-child):not(.toast--sayac) { display: none; }
 body:has(.sheet--sm) .toastlar { top: calc(var(--safe-t) + var(--s2)); bottom: auto; }
 @media (min-width: 768px) { .toastlar, body:has(.katman) .toastlar { left: auto; right: var(--s6); top: auto; bottom: var(--s6); align-items: flex-end; } }
 /* Pencerenin yanında bildirime yer kalmayan genişliklerde üstte sabit bir şerit ayrılır. */
@@ -303,3 +303,10 @@ body:has(.sheet--sm) .toastlar { top: calc(var(--safe-t) + var(--s2)); bottom: a
 .toast--sayac { position: relative; overflow: hidden; }
 .toast--sayac::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--orange); transform-origin: left; animation: toast-sayac var(--sure) linear forwards; }
 @keyframes toast-sayac { to { transform: scaleX(0); } }
+@media (max-width: 767.98px) {
+  /* Geri alma bildirimi pencerenin son düğmesini örtmesin; içerik üstüne kaydırılabilir. */
+  body:has(.toast--sayac) .sheet__govde { padding-bottom: 96px; }
+  body:has(.toast--sayac ~ .toast--sayac) .sheet__govde { padding-bottom: 172px; }
+  body:has(.toast--sayac ~ .toast--sayac ~ .toast--sayac) .sheet__govde { padding-bottom: 248px; }
+  body:has(.toast--sayac ~ .toast--sayac ~ .toast--sayac ~ .toast--sayac) .sheet__govde { padding-bottom: 324px; }
+}

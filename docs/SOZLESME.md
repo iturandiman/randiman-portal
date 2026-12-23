@@ -45,6 +45,7 @@ Tek uç, yalnızca `POST`, `Content-Type: text/plain;charset=utf-8`. Apps Script
 | `VALIDATION` | sunucu | Alan hatası; `alan` doludur |
 | `NOT_FOUND` | sunucu | Kayıt yok ya da kullanıcı görmeye yetkili olmadığı için yok sayılıyor |
 | `DUPLICATE` | sunucu | Mükerrer firma ya da kişi; `detay` ilgili aksiyonda |
+| `CONFLICT` | sunucu | `attendance.save`: kayıt, kullanıcının gördüğü hâlinden farklı |
 | `BUSY` | sunucu | Kilit 20 sn içinde alınamadı; tekrar denenebilir |
 | `UNKNOWN_ACTION`, `BAD_REQUEST` | sunucu | Tanımsız aksiyon; ayrıştırılamayan gövde |
 | `CONFIG` | sunucu | Script Properties ya da dosya erişimi eksik |
@@ -68,6 +69,8 @@ Her aksiyon `BAD_REQUEST`, `CONFIG`, `SERVER` ve (giriş hariç) `AUTH_REQUIRED`
 | `tasks.list` | kendi kapsamı | kendi kapsamı | tümü |
 | `tasks.create` | hayır | kapsamı, `Tüm Takım` hariç | tümü |
 | `tasks.update` | kapsamında durum, not, bitiş | kapsamında tam; `Tüm Takım` görevinde üye gibi | tam |
+| `attendance.mine` | yalnızca kendisi | yalnızca kendisi | yalnızca kendisi |
+| `attendance.day`, `.save`, `.summary`, `.person` | hayır | kendi ekibi ve kendisi (1.13) | tümü |
 | `mailFinder.*` | Organizasyon | Organizasyon | evet |
 | `finance.*` | hayır | hayır | evet |
 | `ideas.delete`, `sponsors.delete` | kendi kaydı ya da Organizasyon | kendi kaydı ya da Organizasyon | evet |
@@ -130,20 +133,24 @@ Girişten sonra bir kez çağrılır. İstek boş.
 
 ### 1.7 Sponsor listesi
 
-`item` (18 sütun + üç türetilmiş alan):
+`item` (18 sütun + üç türetilmiş alan; Org+YK yanıtlarında ayrıca `mailBekleyen`):
 ```json
-{ "id": "anka-celik", "sirketId": "anka-celik", "kisiSayisi": 3,
+{ "id": "anka-celik", "sirketId": "anka-celik", "kisiSayisi": 3, "mailBekleyen": 1,
   "firma": "Anka Çelik A.Ş.", "sektor": "Makine ve İmalat", "web": "https://www.ankacelik.example",
   "faaliyet": "", "urun": "", "baglanti": "Roll cage borusu", "destek": "Ayni", "kisi": "", "unvan": "",
   "eposta": "", "telefon": "", "kaynak": "", "iletisimKaynak": "", "tarih": "12.12.2026",
   "arastiran": "Ece Toprak", "durum": "İletişime Geçilmedi", "oncelik": "Yüksek", "notlar": "" }
 ```
 - `sirketId` firma adından türetilir (3.4). `id` satır kimliğidir: aynı `sirketId`'ye sahip ikinci satırda `sirketId + "--2"`, üçüncüde `--3`. Bağlantılarda `sirketId`, `sponsors.update` isteğinde `id` kullanılır.
-- **`sponsors.list`** → `{ items, "iletisimGizli": false }`. Org+YK dışındakilere `kisi`, `unvan`, `eposta`, `telefon`, `iletisimKaynak`, `notlar` alanları `""`, `kisiSayisi` `0` döner ve `iletisimGizli` `true` olur.
+- **`mailBekleyen`** (yalnızca Org+YK; `sponsors.list/create/update` ve `mailFinder.company/save` içindeki sponsor item): şirketin e-postası olan ve durumu boş ya da `Mail Atılmadı` olan kişi sayısı. Diğer üyelere alan hiç gönderilmez.
+- **`sponsors.list`** → `{ items, "iletisimGizli": false }`. Org+YK dışındakilere `kisi`, `unvan`, `eposta`, `telefon`, `iletisimKaynak`, `notlar` alanları `""`, `kisiSayisi` `0` döner ve `iletisimGizli` `true` olur; onlara ayrıca `silinebilir` gelir (kendi önerisi ve kayıtlı kişisi yoksa `true`).
 - **`sponsors.create`** → `{ item }`. `firma` zorunlu 2–160 · `sektor`, `oncelik` zorunlu, `secenekler.sponsor` içinden · `baglanti` zorunlu 3–1000 · `web` URL ≤300 · `destek` ≤200 · `faaliyet`, `urun` ≤300 · `kisi`, `unvan` ≤120 · `eposta` e-posta ≤160 · `telefon` ≤40 · `kaynak` URL ≤500 · `iletisimKaynak` ≤160 · `notlar` ≤1000 · `istekId`. `durum` her zaman `İletişime Geçilmedi`. Hatalar: `VALIDATION`; `DUPLICATE` + `detay: { "sirketId": "anka-celik", "firma": "Anka Çelik A.Ş.", "eslesme": "ad" | "web" }`.
 - **`sponsors.update`** (Org+YK) → `{ item }`. `id` zorunlu; `firma`, `tarih`, `arastiran` dışındaki tüm alanlar yukarıdaki sınırlarla; bu üçü gönderilirse `FORBIDDEN`. Değişmeyen değer yeniden doğrulanmaz (eski kayıtta kural dışı değer kalabilir). `web` değişince başka satırla çakışırsa `DUPLICATE`. Hatalar: `FORBIDDEN`, `NOT_FOUND`, `VALIDATION`, `DUPLICATE`.
 
 Arayüz: `#/sponsor` (Sponsor Öner) herkese, `#/sirketler` ve `#/sirket/<id>` Org+YK'ye açıktır. `İletişime Geçilmedi` durumunda, kişisi olmayan ve Mail Bulucu ile eklenmemiş firma listede **Öneri** etiketiyle görünür; Sheet'e ayrı değer yazılmaz.
+
+#### Toplu okuma
+`toplu`: `{ istekler: [{ action, data? }] }` (1–8, yalnızca okuma) → `{ sonuclar: [{ ok, data | error }] }`, sıra korunur; her parça kendi yetkisinden geçer. `bootstrap` yanıtında `ykDrive` alanı yalnızca `YK` ve `Kaptan` rollerine gelir.
 
 ### 1.8 Görevler
 
@@ -151,18 +158,19 @@ Arayüz: `#/sponsor` (Sponsor Öner) herkese, `#/sirketler` ve `#/sirket/<id>` O
 ```json
 { "id": "G-0012", "ekip": "Şasi ve Kompozit", "gorev": "Ön kule bağlantı braketi", "aciklama": "3 mm S355",
   "sorumlular": ["Aylin Taşkın", "Kerem Ulusoy"], "atayan": "Kerem Ulusoy", "sonTarih": "26.12.2026",
-  "durum": "Yapılıyor", "bitisTarihi": "", "oncelik": "Yüksek", "not": "", "puanlama": null,
+  "durum": "Yapılıyor", "bitisTarihi": "", "oncelik": "Yüksek", "not": "",
   "denetleyen": "", "geriBildirim": "", "sonGuncelleme": "22.12.2026 18:04", "baslangic": "20.12.2026" }
 ```
-`baslangic` boş gönderilirse oluşturma günüdür (son tarih geçmişteyse son tarih); son tarihten sonra olamaz. Eski kayıtlarda boş olabilir. `puanlama`: `0`–`5` tam sayı ya da `null`. `sonTarih` boş olabilir (`Tarih yok`).
+`baslangic` boş gönderilirse oluşturma günüdür (son tarih geçmişteyse son tarih); son tarihten sonra olamaz. Eski kayıtlarda boş olabilir. `sonTarih` boş olabilir (`Tarih yok`).
 
 - **`tasks.list`** → `{ items, "bugun": "23.12.2026" }`. Yalnızca `kullanici.ekipler` içindeki görevler. İptaller de döner; gizlemek görünümün işidir.
 - **`tasks.create`** → `{ item, "bildirim": "kisi" | "ekip" | "kapali" | "hata" }`. `ekip` zorunlu, oluşturma kapsamında · `gorev` zorunlu 3–200 · `aciklama` ≤2000 · `sorumlular` dizi, ≤20 öğe, her biri 2–80 ve virgülsüz, yinelenen atılır · `sonTarih` geçerli tarih ya da `""` · `durum` (varsayılan `Beklemede`) · `oncelik` (varsayılan `Orta`) · `not` ≤1000 · `denetleyen` ≤120 · `istekId`. Push hatası kaydı engellemez, `bildirim: "hata"` döner. Hatalar: `FORBIDDEN`, `VALIDATION`.
 - **`tasks.update`** → `{ item }`. `id` zorunlu.
   - Üye alanları: `durum`, `not`, `bitisTarihi`.
-  - Tam yetki alanları: ek olarak `ekip`, `gorev`, `aciklama`, `sorumlular`, `baslangic`, `sonTarih`, `oncelik`, `puanlama`, `denetleyen`, `geriBildirim` (≤1000). Yeni `ekip` de oluşturma kapsamında olmalıdır.
+  - Tam yetki alanları: ek olarak `ekip`, `gorev`, `aciklama`, `sorumlular`, `baslangic`, `sonTarih`, `oncelik`, `denetleyen`, `geriBildirim` (≤1000). Yeni `ekip` de oluşturma kapsamında olmalıdır.
   - Durum ve bitiş tarihi kuralı 3.3'te. Hatalar: `FORBIDDEN`, `NOT_FOUND`, `VALIDATION`.
   - Kapsam dışı var olan görev `FORBIDDEN`, olmayan görev `NOT_FOUND` döner.
+  - Sorumlu eklenmesi, "Sorun Yaşandı" ve "Tamamlandı" geçişleri bildirim üretir (3.9). Yanıt bunu taşımaz; push hatası kaydı etkilemez.
 
 ### 1.9 Mail Bulucu ve şirket sayfası (Org+YK)
 
@@ -179,6 +187,7 @@ Arayüz: `#/sponsor` (Sponsor Öner) herkese, `#/sirketler` ve `#/sirket/<id>` O
   - Aynı şirkette aynı e-posta (küçük harf karşılaştırması), e-posta yoksa aynı normalize ad atlanır. Herhangi bir satır geçersizse tümü reddedilir: `VALIDATION`, `alan: "kisiler[3].eposta"`. Hepsi mükerrerse `eklenen: 0` ile başarılı döner.
   - Hatalar: `VALIDATION`, `NOT_FOUND` (verilen `sirketId` yoksa).
 - **`mailFinder.updateContact`** → `{ "item": kisi }`. `id` zorunlu · `durum` (`KISI_DURUMLARI`) · `not` ≤1000 · `adSoyad`, `eposta`, `gorev`, `telefon`, `linkedin`. Hatalar: `NOT_FOUND`, `VALIDATION`, `DUPLICATE` (e-posta o şirkette var).
+- **`mailFinder.bulkStatus`** → `{ "items": [kisi], "degisen": 2 }`. `ids` 1–200 kimlik (yinelenenler teklenir), `durum` zorunlu (`KISI_DURUMLARI`). Tek kilitte çalışır; bir kimlik bile bulunamazsa hiçbiri yazılmaz (`NOT_FOUND`). Yalnızca durumu değişen satırların `Iletisim_Durumu` ve `Son_Guncelleme` hücreleri yazılır (`getRangeList`, sütun başına tek çağrı). `items` istenen bütün kişiler, `degisen` yazılan satır sayısıdır. Hatalar: `NOT_FOUND`, `VALIDATION` (`ids`, `durum`).
 
 ### 1.10 Finans (yalnızca YK)
 
@@ -217,7 +226,30 @@ Kasalar: `Nakit`, `Maden Vakfı`. Boş olması gereken alana değer gönderilirs
 { "id": "B-0031", "tarih": "22.12.2026 18:04", "tur": "gorev", "baslik": "Yeni görev: Ön kule braketi",
   "mesaj": "Son tarih 26.12.2026", "baglanti": "#/isler?gorev=G-0012" }
 ```
-`tur`: `gorev`, `hatirlatma`, `duyuru`. `baglanti` `#/` ile başlar ya da `""`. Okundu bilgisi sunucuda değil, cihazda `rp:bildirim-okunan` anahtarındadır.
+`tur`: `gorev`, `sorun`, `tamamlandi`, `hatirlatma`, `duyuru`. `baglanti` `#/` ile başlar ya da `""`. Okundu bilgisi sunucuda değil, cihazda `rp:bildirim-okunan` anahtarındadır.
+
+### 1.13 Atölye katılımı
+
+Üye yalnızca kendi katılımını görür. YK ve kaptan o gün gelenleri, isteğe bağlı giriş ve çıkış saatini girer; toplamlar kişi bazlı birikir. **Bildirim ve push üretmez.**
+
+**Kapsam** (`katilimKapsami_`, görev kapsamından bağımsız): `YK` bütün üyeler. `Kaptan` kendi departmanı ve kendisi; Mekanikte kendi alt departmanı ile alt departmanı boş üyeler, alt departmanı boş Mekanik kaptanı bütün Mekanik. Elektronik & Yazılım, Organizasyon ve YK departmanı kaptanları kendi departmanlarını görür. `Üye` → `FORBIDDEN`.
+
+**Kimlik:** Kayıt kişiye nickname ile bağlanır, ad eşleşmesi kullanılmaz. **Nickname hiçbir yanıtta yoktur**; yerine `kod` döner: nickname'in `TOKEN_SECRET` ile HMAC özeti (24 hex, geri çevrilemez, `TOKEN_SECRET` değişmedikçe sabit). Kapsam dışı ve uydurma kod aynı `NOT_FOUND` yanıtını alır.
+
+**Hesap**
+- Kişi başına günde tek kayıt. `giris` ve `cikis` `HH:mm`; ikisi de boş ya da yalnızca `giris` dolu olabilir, yalnızca `cikis` olamaz. Çıkış girişten büyük değilse ertesi gündür. Süre en çok 16 saat.
+- Süre, girişin yazıldığı tarihin haftasına ve sezonuna yazılır; gece yarısını, pazarı ya da 31 Ağustos'u aşsa da bölünmez.
+- Hafta pazartesi-pazar, sezon 1 Eylül - 31 Ağustos (`haftaBasi_`, `sezonBasi_`), İstanbul. 1 Eylül'ü içeren haftada ağustos günleri haftaya sayılır, yeni sezona sayılmaz.
+- `saatsiz`: süresi bilinmeyen gün sayısı (saat yok, eksik, okunamıyor ya da 16 saati aşıyor). Bu günler `gun`e sayılır, `dk`ya eklenmez.
+- Listeler ve toplamlar aynı satır kümesini kullanır (`katilimTablosu_`). Nickname'i boş, tarihi okunamayan ya da gelecekte olan satır hiçbirinde yoktur ve "günde tek kayıt" kuralını etkilemez. `ID`si boş ya da bozuk satır hepsinde vardır. Aynı kişi ve güne elle ikinci satır yazılmışsa gün bir kez, **üstteki satırla** sayılır; portalda düzenleme üstteki satırı değiştirir, "gelmedi" yapmak hepsini siler.
+
+**Aksiyonlar**
+- **`attendance.mine`** → `{ items, ozet, bugun }`. Bu sezon, yeniden eskiye. `item`: `{ tarih, giris, cikis, not, dk, ekleyen }`; `dk: 0` süresi bilinmiyor demektir, `ekleyen` son kaydedenin adıdır. `ozet`: `{ hafta: { gun, dk, saatsiz }, sezon: { gun, dk, saatsiz } }`.
+- **`attendance.day`** → `{ tarih, bugun, sezonBasi, items }`. `tarih` verilmezse bugün; ileri ya da bu sezondan eski olamaz. `item`: `{ kod, adSoyad, ekip, ben, geldi, giris, cikis, not, ekleyen }`, yalnızca aktif üyeler.
+- **`attendance.save`** → `attendance.day` yanıtı. `tarih` zorunlu · `kisiler` 1-100: `{ kod, geldi, giris?, cikis?, not?, gorulen? }`. `geldi: false` o günkü kaydı siler. `gorulen: { giris, cikis, not }` istemcinin ekranında gördüğü kayıttır: silinecek kayıt bundan farklıysa ya da güncellenecek kayıt artık yoksa `CONFLICT` döner. İstemci yalnızca değiştirdiği alanları gönderir; gönderilen saat kayıttaki öbür saatle kuralı bozuyorsa hata kayıttaki hâli de söyler. Gönderilmeyen kişi ve alan değişmez; `not` ≤200. **Ya hep ya hiç:** biri geçersizse hiçbiri yazılmaz; hata `alan: "kisiler[2].cikis"`, `detay: { sira, kod }` ve kişinin adıyla gelir. Aynı istek yinelenirse sonuç değişmez, bu yüzden `istekId` almaz.
+- **`attendance.summary`** → `{ items, bugun }`. `item`: `{ kod, adSoyad, ekip, pasif, hafta, sezon, sonGelis }`. Aktif üyeler ile bu sezon kaydı olan pasif üyeler (`pasif: true`). Sıralama istemcidedir.
+- **`attendance.person`** `{ kod }` → `{ kisi: { kod, adSoyad, ekip, pasif }, items, ozet, bugun }`.
+- `Katilim` sekmesi yoksa beşi de `CONFIG` döner; `toplu` içindeki diğer parçalar etkilenmez.
 
 ---
 
@@ -231,7 +263,7 @@ Kasalar: `Nakit`, `Maden Vakfı`. Boş olması gereken alana değer gönderilirs
 | Atölye İhtiyaç | `apps_script.gs` sabiti | `İhtiyaçlar` |
 | Sponsor listesi | `apps_script.gs` sabiti | `Firma Listesi`, `Sirket_Kisileri` |
 | Üyeler (özel) | Script Property `UYELER_SHEET_ID` | `Uyeler` |
-| Portal | Script Property `PORTAL_SHEET_ID` | `Isler`, `Bildirimler` |
+| Portal | Script Property `PORTAL_SHEET_ID` | `Isler`, `Bildirimler`, `Katilim` |
 | Finans | Script Property `FINANS_SHEET_ID` | `Finans` |
 
 Diğer Script Properties: `TOKEN_SECRET` (`setup()` rastgele üretir, ≥32 bayt), `ONESIGNAL_APP_ID`, `ONESIGNAL_REST_KEY`, `APP_URL` (push bağlantıları için portal adresi, `/` ile biter). Bunların ve üç özel dosya ID'sinin hiçbiri repodaki bir dosyaya yazılmaz.
@@ -256,8 +288,9 @@ Yukarıdaki Durum listelerinin ilk değerleri eski koddan, kalanları varsayımd
 Başlık satırı kalın ve dondurulmuş, veri sütunları `setNumberFormat('@')`; istisna `Finans.Tutar` (`#,##0.00`). `setup()` var olan sekmeyi ezmez, tekrar çalıştırılabilir ve erişemediği ya da düzenleyemediği dosyayı adıyla bildirir.
 
 - **`Uyeler`** (7): `Nickname | Sifre | Ad_Soyad | Ana_Departman | Alt_Departman | Rol | Aktif`. `Aktif`: `Evet`/`Hayır`; okurken `true, evet, e, 1, x, aktif` (büyük/küçük harf duyarsız) aktiftir, gerisi ve boş hücre pasiftir.
-- **`Isler`** (16): `ID | Ekip | Görev | Açıklama | Sorumlular | Atayan | Son_Tarih | Durum | Bitiş_Tarihi | Öncelik | Not | Puanlama | Denetleyen | Geri_Bildirim | Son_Güncelleme | Başlangıç_Tarihi`. Sorumlular hücrede `, ` ile birleştirilir.
+- **`Isler`** (16): `ID | Ekip | Görev | Açıklama | Sorumlular | Atayan | Son_Tarih | Durum | Bitiş_Tarihi | Öncelik | Not | Puanlama | Denetleyen | Geri_Bildirim | Son_Güncelleme | Başlangıç_Tarihi`. `Puanlama` kullanılmaz, yer tutar. Sorumlular hücrede `, ` ile birleştirilir.
 - **`Bildirimler`** (9): `ID | Tarih | Tur | Baslik | Mesaj | Hedef_Tur | Hedef | Baglanti | Olusturan`. `Hedef_Tur`: `kisi` (Hedef = nickname), `ekip` (ekip adı), `rol` (rol adı), `herkes` (Hedef boş).
+- **`Katilim`** (10): `ID | Nickname | Kisi | Ekip | Tarih | Giris | Cikis | Not | Ekleyen | Kayit_Zamani`. `Kisi` ve `Ekip` kayıt anındaki değerdir, yalnızca Sheet'i okuyan içindir. Saatler `HH:mm` metnidir; elle girilmiş saat hücresi (`Date`, gün kesri, `9:05`, `9.05`, `2:30 PM`) okurken çevrilir, okunamayan saat boş sayılır. Var olan kurulumda `setup()` yeniden çalıştırılınca eklenir.
 - **`Sirket_Kisileri`** (14): `ID | Sirket_ID | Sirket | Ad_Soyad | E_posta | Gorev | Kaynak | Telefon | LinkedIn | Iletisim_Durumu | Not | Ekleyen | Tarih | Son_Guncelleme`.
 - **`Finans`** (17): `ID | Tarih | Tur | Kaynak_Kasa | Hedef_Kasa | Tutar | Fis_Durumu | Kategori | Aciklama | Yapan | Fis_Linki | Ekleyen | Kayit_Zamani | Durum | Iptal_Eden | Iptal_Zamani | Iptal_Nedeni`. `Tutar` hücrede TL cinsinden sayıdır (`1250.5`); API'ye `Math.round(x * 100)` ile kuruş döner.
 
@@ -404,6 +437,12 @@ Transfer `toplam`, `gelir` ve `harcama`yı değiştirmez.
 
 - Etiketler (istemci, `push.js`): `user` = `normMetin(nickname)`, `dept` = `asilEkip`, `role` = rol. Çıkışta silinir.
 - Görev oluşturulunca: `sorumlular` adları `normMetin(Ad_Soyad)` ile `Uyeler`de aranır. Eşleşen, aktif ve görevin ekibini görebilen her kişiye `kisi` bildirimi ve `user` etiketiyle push gider. Hiç eşleşme yoksa ekibe tek `ekip` bildirimi yazılır. Kişilerin hiçbirinde push açık değilse push ekibe düşer ve yanıt `bildirim: "ekip"` olur; `Bildirimler` satırları kişiye yazılı kalır.
+- Görev güncellenince (`tasks.update`), yalnızca `kisi` bildirimi ve `user` etiketiyle push; ekibe hiçbir durumda düşmez:
+  - Durum "Sorun Yaşandı"ya geçerse (`tur: "sorun"`): ekibin kaptanlarına ve atayana. Zil mesajında notun ilk 140 karakteri bulunur, push metnine not yazılmaz.
+  - Durum "Tamamlandı"ya geçerse (`tur: "tamamlandi"`): atayana; atayan bulunamazsa kaptanlara.
+  - Sorumlu eklenirse (`tur: "gorev"`): yalnızca yeni eklenen, eşleşen, aktif ve ekibi görebilen kişilere.
+  - Kaptan: rolü `Kaptan` olan ve oluşturma kapsamı ekibi içeren aktif üye. `Tüm Takım` ve `Yönetim Kurulu`nda kaptan yoksa rolü `YK` olanlar. Atayan, adı tek bir üyeyle eşleşen, aktif ve ekibi görebilen kişidir.
+  - İşlemi yapan bildirim almaz. Kişi bir güncellemeden en çok bir bildirim alır (sıra yukarıdaki gibi). Aynı görev, `tur` ve kişi için aynı gün ikinci kayıt ve push üretilmez; `sorun` yalnızca aynı notla 30 dakika içinde yinelenirse susar.
 - Ekip push filtresi: mekanik ekipler → `dept = ekip` OR `dept = "Mekanik"`; `Yönetim Kurulu` → `dept = "Yönetim Kurulu"` OR `role = "YK"`; `Tüm Takım` → `user` etiketi olan herkes; diğerleri → `dept = ekip`.
 - Etiketleri istemci yazdığı için push gizli kanal değildir: finans verisi, kişi e-postası ve şifre asla push ya da `Bildirimler` içeriğine girmez.
 - `gunlukHatirlatma()` (her gün 09:00 tetikleyicisi): durumu `Tamamlandı`/`İptal` olmayan görevlerde `fark` 3, 1, 0 ve −1 iken `hatirlatma` üretir. Aynı gün ikinci çalışma yeni kayıt açmaz.
@@ -451,9 +490,12 @@ export default {
 |---|---|---|
 | `modules/fikir.js` | Post / Reels fikri | herkes |
 | `modules/atolye.js` | Atölye ihtiyacı | herkes |
+| `modules/katilim.js` | Atölye katılımı gir (form açmaz, `#/katilim`e götürür) | Kaptan, YK |
 | `modules/sponsor.js` | Olası sponsor | herkes |
 | `modules/isler/index.js` | Görev | Kaptan, YK |
 | `modules/finans.js` | Finans hareketi (`baslangic.tur` isteğe bağlı) | YK |
+
+**Pencere açmadan düzenlenen ekran** `ekranTaslagiBagla({ kirliMi, birak, kayit }, signal)` (`ui.js`; `kayit()` sürmekte olan kaydın `Promise<boolean>`ı ya da `null`, çıkış onu bekler ve `false` ise ekranda kalır) ile kaydedilmemiş değişikliğini bildirir. Router adres değişmeden önce sorar, sayfa kapanırken tarayıcı uyarır, `kaydedilmemisVar()` bunu da sayar.
 
 **Açık form korunur:** Ekranı yeniden çizen işler (`online`, rol değişimi, yeni sürüm bildirimi) `ui.js`'teki `pencereYokken(ad, fn)` ile pencere kapanana kadar bekler. Form doluyken oturum düşerse aynı kişi pencere içinden yeniden girer. Yeniden çizilen satır ve butonlara `data-odak` anahtarı verilir; klavye odağı bununla geri bulunur.
 
@@ -465,6 +507,7 @@ export default {
 | `#/yeni-uye` | `yeni-uye` | herkese açık, kabuksuz | |
 | `#/genel` | `genel` | üye | |
 | `#/fikir`, `#/atolye`, `#/sponsor` | aynı adlı | üye | `genel` |
+| `#/katilim?gorunum=gun\|toplam\|benim&tarih=<gg.aa.yyyy>` | `katilim` | üye; sekmeler ve `tarih` yalnızca Kaptan, YK | `genel` |
 | `#/departman` | `departman` | üye | |
 | `#/isler?gorunum=liste\|haftalik\|aylik&gorev=<id>` | `isler/index` | üye | `departman` |
 | `#/mail-bulucu?sirket=<sirketId>` | `mail-bulucu/index` | Org+YK | `departman` |
@@ -511,9 +554,9 @@ Bellek önbelleği (varsayılan tazelik 60 sn, bayat veri hemen döner ve arkada
 - `invalidate(action)`: o aksiyonun tüm kayıtlarını bayatlatır; abonesi olan hemen yenilenir. Sonu `.` ise önek sayılır (`invalidate('finance.')`).
 - `clearCache()`.
 
-Cihaz deposu: `local.get(ad, varsayilan)`, `local.set(ad, deger)`, `local.remove(ad)`. `rp:` öneki kendiliğinden eklenir, değer JSON'dur. Çıkışta `yeni-uye` dışındaki tüm `rp:` anahtarları silinir. **Finans, kişi ve görev verisi `local`e yazılmaz.** Kullanılan adlar: `oturum`, `bildirim-okunan`, `yeni-uye`, `kurulum-gizle`, `isler-gorunum`.
+Cihaz deposu: `local.get(ad, varsayilan)`, `local.set(ad, deger)`, `local.remove(ad)`. `oturumluk` aynı arayüzle `sessionStorage` kullanır (yalnızca `katilim-taslak`: kişi kodu ve kullanıcının yazdıkları), çıkışta silinir. `rp:` öneki kendiliğinden eklenir, değer JSON'dur. Çıkışta `yeni-uye` dışındaki tüm `rp:` anahtarları silinir. **Finans, kişi ve görev verisi `local`e yazılmaz.** Kullanılan adlar: `oturum`, `bildirim-okunan`, `yeni-uye`, `kurulum-gizle`, `isler-gorunum`.
 
-Yazma sonrası geçersiz kılınacaklar: fikir → `ideas.list`; ihtiyaç → `needs.list`; sponsor → `sponsors.list`, `mailFinder.company`; kişi → `mailFinder.company`, `sponsors.list`; görev → `tasks.list`, `notifications.list`; finans → `finance.`.
+Yazma sonrası geçersiz kılınacaklar: fikir → `ideas.list`; ihtiyaç → `needs.list`; katılım → `attendance.summary`, `.mine`, `.person`; sponsor → `sponsors.list`, `mailFinder.company`; kişi → `mailFinder.company`, `sponsors.list`; görev → `tasks.list`, `notifications.list`; finans → `finance.`.
 
 ### 4.8 `core/dates.js`
 
@@ -568,7 +611,7 @@ Fonksiyonlar: `isYK(user)`, `isKaptan(user)`, `isOrgYetkili(user)`, `gorunurEkip
 
 ### 4.12 CSS
 
-Renk, boşluk ve ölçü yalnızca `tokens.css` değişkenlerinden gelir. Modül sınıfları önekli: giris `gr-`, yeni-uye `yu-`, profil `pf-`, genel (fikir, atölye, deniz, sponsor dahil) `gn-`, departman `dp-`, isler `tk-`, mail-bulucu `mb-`, sirket `sk-`, finans `fn-`. Ana kırılım `min-width: 768px`: gezinme ve pencere biçimi yalnızca burada değişir. Modüller içerik sığmadığında ek kırılım kullanabilir (ör. aylık takvim 1024px). Yazı tipleri `assets/fonts/` içindedir; dış sunucudan yüklenmez.
+Renk, boşluk ve ölçü yalnızca `tokens.css` değişkenlerinden gelir. Modül sınıfları önekli: giris `gr-`, yeni-uye `yu-`, profil `pf-`, genel (fikir, atölye, deniz, sponsor dahil) `gn-`, departman `dp-`, isler `tk-`, mail-bulucu `mb-`, sirket `sk-`, finans `fn-`, katılım `kt-`. Ana kırılım `min-width: 768px`: gezinme ve pencere biçimi yalnızca burada değişir. Modüller içerik sığmadığında ek kırılım kullanabilir (ör. aylık takvim 1024px). Yazı tipleri `assets/fonts/` içindedir; dış sunucudan yüklenmez.
 
 | Grup | Sınıflar |
 |---|---|
@@ -632,7 +675,7 @@ export default {
 |---|---|
 | Temel (koordinatör) | `index.html`, `manifest.json`, `sw.js`, `OneSignalSDKWorker.js`, `css/{tokens,shell,components}.css`, `js/config.js`, `js/app.js`, `js/core/*`, `docs/SOZLESME.md`, `tests/*` |
 | A | `js/modules/{giris,yeni-uye,profil}.js`, `css/{giris,profil}.css` (yeni üye sayfası kendi başına: `yeni-uye/index.html`) |
-| B | `js/modules/{genel,fikir,atolye,deniz-widget,sponsor,departman}.js`, `css/{genel,departman}.css` |
+| B | `js/modules/{genel,fikir,atolye,katilim,deniz-widget,sponsor,departman}.js`, `js/core/katilim.js`, `css/{genel,departman,katilim}.css` |
 | C | `js/modules/isler/{index,liste,haftalik,aylik,form}.js`, `css/isler.css` |
 | D | `js/modules/mail-bulucu/{index,prompt,parser}.js`, `js/modules/sirket.js`, `css/mail-bulucu.css` (şirket sayfası stilleri dahil) |
 | E | `js/modules/finans.js`, `css/finans.css` |

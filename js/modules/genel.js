@@ -1,8 +1,10 @@
 /** Genel ekran: karşılama, kişisel görev özeti, yaklaşan görevler ve genel araçlar. */
 import { CONFIG } from '../config.js';
 import { bugun, formatUzun, parse, teslimDurumu } from '../core/dates.js';
-import { el, icon, safeUrl } from '../core/dom.js';
+import { el, icon, mount, safeUrl } from '../core/dom.js';
+import { haftaAdi, ozetMetni } from '../core/katilim.js';
 import { hrefFor } from '../core/router.js';
+import { peek, query, subscribe } from '../core/store.js';
 import { asilEkip, normMetin, ONCELIKLER } from '../core/teams.js';
 import { bindQuery, button, emptyState, kpi, kpiStrip, pageHead, section, skeleton, teslimRozeti } from '../core/ui.js';
 
@@ -56,15 +58,31 @@ function aracSatiri({ baslik, alt, ikon, href, dis = false }) {
     el('span', { class: 'satir__ok' }, icon(dis ? 'disari' : 'ileri')));
 }
 
-function araclarBolumu() {
+/** Kendi haftalık katılımı; veri gelince yazılır, ekranı bekletmez. */
+function katilimBilgisi(ctx) {
+  const kutu = el('span', null, 'Atölyede geçirdiğin gün ve saatler');
+  const ciz = () => { const v = peek('attendance.mine'); if (v) mount(kutu, `${haftaAdi(v.bugun)} ${ozetMetni(v.ozet.hafta)}`); };
+  ctx.signal.addEventListener('abort', subscribe('attendance.mine', {}, ciz), { once: true });
+  ciz();
+  query('attendance.mine').catch(() => {});
+  return kutu;
+}
+
+function araclarBolumu(ctx) {
   const driveUrl = safeUrl(CONFIG.DRIVE.genel);
   const satirlar = [
     aracSatiri({ baslik: 'Fikir Havuzu', alt: 'İçerik önerileri ve paylaşım takibi', ikon: 'fikir', href: '#/fikir' }),
     aracSatiri({ baslik: 'Atölye İhtiyaç', alt: 'Eksik malzeme ve ekipman talepleri', ikon: 'anahtar', href: '#/atolye' }),
+    aracSatiri({ baslik: 'Atölye Katılımı', alt: katilimBilgisi(ctx), ikon: 'saat', href: '#/katilim' }),
     aracSatiri({ baslik: 'Sponsor Öner', alt: 'Firma öner, önerilerin durumunu gör', ikon: 'sponsor', href: '#/sponsor' }),
     driveUrl && aracSatiri({ baslik: 'Genel Drive', alt: 'Ortak belgeler ve takım klasörü', ikon: 'klasor', href: driveUrl, dis: true }),
   ].filter(Boolean);
-  return section({ baslik: 'Araçlar' }, el('div', { class: 'liste' }, satirlar));
+  const liste = el('div', { class: 'liste' }, satirlar);
+  ctx.bootstrap().then((b) => {
+    if (ctx.signal.aborted || !safeUrl(b.ykDrive)) return;
+    liste.append(aracSatiri({ baslik: 'Yönetim Kurulu Drive', alt: 'YK toplantı ve yönetim belgeleri', ikon: 'klasor', href: safeUrl(b.ykDrive), dis: true }));
+  }).catch(() => {});
+  return section({ baslik: 'Araçlar' }, liste);
 }
 
 export default {
@@ -81,7 +99,7 @@ export default {
         aciklama: [ekip, formatUzun(bugunNo)].filter(Boolean).join(' · '),
       }),
       gorevAlani,
-      araclarBolumu(),
+      araclarBolumu(ctx),
     );
 
     bindQuery(gorevAlani, {

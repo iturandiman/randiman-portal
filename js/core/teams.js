@@ -52,10 +52,14 @@ export const VARSAYILAN_SECENEKLER = {
 
 export const isYK = (user) => !!user && user.rol === 'YK';
 export const isKaptan = (user) => !!user && user.rol === 'Kaptan';
+/** Atölye katılımını giren ve toplamları görenler. */
+export const katilimYoneten = (user) => isYK(user) || isKaptan(user);
 export const isOrgYetkili = (user) => isYK(user) || (!!user && user.anaDepartman === 'Organizasyon');
 
+/** Ad_Soyad'ı boş üyenin sunucudan gelen adı. */
+export const ADSIZ = 'Adsız üye';
 /** Kaydı kendisi eklemiş mi? Kesin denetim sunucudadır (aynı adlı iki üye varsa reddeder). */
-export const kendiKaydi = (user, ad) => !!user && !!ad && ad !== 'Adsız üye' && normMetin(user.adSoyad) === normMetin(ad);
+export const kendiKaydi = (user, ad) => !!user && !!ad && ad !== ADSIZ && normMetin(user.adSoyad) === normMetin(ad);
 
 export function gorunurEkipler(user) {
   if (!user) return [];
@@ -85,7 +89,7 @@ export function ihtiyacEkibi(user) {
 
 const DURUM_TONU = {
   'Tamamlandı': 'ok', 'Olumlu': 'ok', 'Alındı': 'ok', 'Paylaşıldı': 'ok', 'Onaylandı': 'ok',
-  'Yapılıyor': 'info', 'İletişime Geçildi': 'info', 'Mail Atıldı': 'info', 'Planlandı': 'info', 'Çekildi': 'info',
+  'Yapılıyor': 'info', 'İletişime Geçildi': 'info', 'Mail Atıldı': 'info', 'Planlandı': 'info', 'Çekildi': 'info', 'Çekilecek': 'info', 'Kurguda': 'info',
   'Yanıt Bekleniyor': 'warn', 'Sipariş Verildi': 'warn',
   'Sorun Yaşandı': 'danger', 'Olumsuz': 'danger', 'Reddedildi': 'danger',
 };
@@ -103,7 +107,7 @@ export function normMetin(s) {
     .replace(/\s+/g, ' ').trim();
 }
 
-function fnv1a(s) {
+export function fnv1a(s) {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return ('0000000' + (h >>> 0).toString(16)).slice(-8);

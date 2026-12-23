@@ -69,7 +69,7 @@ export async function openCreate(ctx, baslangic = {}) {
 async function openDetail(ctx, item) {
   const user = ctx.user || getUser();
   const yk = isYK(user);
-  const silici = (adim) => { if (adim === 'sil') sil('ihtiyac', item.id); };
+  const silici = (adim) => { if (adim === 'sil') sil('ihtiyac', item.id, { ad: item.ihtiyac }); };
 
   const ozet = el('div', { class: 'sira' },
     badge(item.onem, oncelikTonu(item.onem), item.onem === 'Acil' ? 'uyari' : 'bayrak'),

@@ -4,9 +4,9 @@ import { getUser, isLoggedIn, kullaniciGuncelle, login, onAuthChange } from './c
 import { el, icon, mount } from './core/dom.js';
 import { pushBaslat, pushCikis } from './core/push.js';
 import { accessibleRoutes, currentRoute, navigate, oturumDegisti, startRouter } from './core/router.js';
-import { local, peek, query, subscribe } from './core/store.js';
-import { asilEkip, gorevAcabilir, isOrgYetkili, isYK } from './core/teams.js';
-import { button, bindQuery, busy, confirm, emptyState, formSheet, kaydedilmemisVar, openSheet, pencereYokken, personMark, toast } from './core/ui.js';
+import { diskAc, local, peek, query, subscribe, topluGetir } from './core/store.js';
+import { asilEkip, gorevAcabilir, isOrgYetkili, isYK, katilimYoneten } from './core/teams.js';
+import { button, bindQuery, busy, confirm, ekranKirli, ekranTaslagiBirak, emptyState, formSheet, kaydedilmemisVar, openSheet, pencereYokken, personMark, toast } from './core/ui.js';
 
 const $ = (id) => document.getElementById(id);
 const kabuk = $('kabuk');
@@ -29,6 +29,7 @@ const HIZLI = [
   { ad: 'Finans hareketi', alt: 'Gelir, harcama veya transfer', ikon: 'finans', izin: isYK, yukle: () => import('./modules/finans.js') },
   { ad: 'Post / Reels fikri', alt: 'Fikir havuzuna ekle', ikon: 'fikir', yukle: () => import('./modules/fikir.js') },
   { ad: 'Atölye ihtiyacı', alt: 'Eksik malzeme ya da alet bildir', ikon: 'anahtar', yukle: () => import('./modules/atolye.js') },
+  { ad: 'Atölye katılımı gir', alt: 'Bugün kimler geldi, kaçtan kaça', ikon: 'saat', izin: katilimYoneten, yukle: () => import('./modules/katilim.js') },
   { ad: 'Olası sponsor', alt: 'Firma öner', ikon: 'sponsor', yukle: () => import('./modules/sponsor.js') },
 ];
 
@@ -82,6 +83,7 @@ function bildirimler() {
   const denetim = new AbortController();
   const kutu = el('div');
   const sheet = openSheet({ title: 'Bildirimler', body: kutu, onClose: () => denetim.abort() });
+  query('notifications.list', {}, { ttl: 5000 }).catch(() => {}); // zil açılınca en güncel hâli gelsin
   bindQuery(kutu, {
     action: 'notifications.list', signal: denetim.signal,
     render({ items }) {
@@ -175,10 +177,25 @@ function oturumVerisi() {
     subscribe('bootstrap', {}, (b) => kullaniciGuncelle(b.kullanici)),
     subscribe('notifications.list', {}, zilCiz),
   ];
-  // Hatalar ilgili ekranda gösterilir; burada yalnızca ön yükleme yapılır.
-  bootstrap().catch(() => {});
-  query('notifications.list').catch(() => {});
-  pushBaslat(getUser());
+  diskAc(getUser().nickname);
+  onYukle();
+  // Bildirim SDK'sı ilk ekranla yarışmasın.
+  const u = getUser();
+  setTimeout(() => { if (getUser() && getUser().nickname === u.nickname) pushBaslat(getUser()); }, 2000);
+}
+
+/** İki paralel istek: önce ilk ekranın verisi, yanında diğer listeler. Hatalar ilgili ekranda gösterilir. */
+function onYukle() {
+  topluGetir(['bootstrap', 'tasks.list', 'notifications.list', 'attendance.mine']);
+  topluGetir(['ideas.list', 'needs.list', 'sponsors.list', ...(isYK(getUser()) ? ['finance.list', 'finance.summary'] : [])]);
+}
+/** Ekran dosyaları boştayken yüklenir; ilk geçişte beklenmez. */
+function ekranlariHazirla() {
+  const l = [() => import('./modules/isler/index.js'), () => import('./modules/fikir.js'), () => import('./modules/atolye.js'), () => import('./modules/sponsor.js'), () => import('./modules/katilim.js'),
+    () => import('./modules/departman.js'), () => import('./modules/profil.js')];
+  if (isOrgYetkili(getUser())) l.push(() => import('./modules/sirketler.js'), () => import('./modules/sirket.js'));
+  if (isYK(getUser())) l.push(() => import('./modules/finans.js'));
+  l.reduce((p, f) => p.then(f).catch(() => {}), Promise.resolve());
 }
 
 let sonNickname = (getUser() || {}).nickname;
@@ -220,7 +237,8 @@ function baglantiCiz() {
 }
 addEventListener('online', () => {
   baglantiCiz();
-  if (!isLoggedIn() || peek('bootstrap')) return;
+  if (!isLoggedIn()) return;
+  if (peek('bootstrap')) { onYukle(); return; }
   oturumVerisi();
   if (currentRoute()) pencereYokken('oturum', () => oturumDegisti());
 });
@@ -231,8 +249,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || Date.now() - sonTazeleme < 120000) return;
   sonTazeleme = Date.now();
   if (isLoggedIn() && CONFIG.API_URL) {
-    query('notifications.list').catch(() => {});
-    query('bootstrap', {}, { ttl: 300000 }).catch(() => {});
+    topluGetir(['bootstrap', 'tasks.list', 'notifications.list']);
   }
   if (swKayit) swKayit.update().catch(() => {});
 });
@@ -248,8 +265,10 @@ async function swKur() {
   let yenilenecek = false;
   let denetimde = !!navigator.serviceWorker.controller;
   let kapatHaber = () => {};
+  if (!swKayit) return;
   const yenile = async () => {
     if (kaydedilmemisVar() && !(await confirm({ title: 'Değişiklikler silinsin mi?', message: 'Yazdıkların kaydedilmedi. Yenilersen kaybolur.', ok: 'Yenile', cancel: 'Forma dön', danger: true }))) { haberVer(); return; }
+    ekranTaslagiBirak(); // onaylandı: tarayıcı bir daha sormasın
     // Başka sekme yeni sürüme geçirdiyse bekleyen worker kalmaz; yenilemek yeter.
     if (!swKayit.waiting) { location.reload(); return; }
     yenilenecek = true;
@@ -263,7 +282,7 @@ async function swKur() {
     if (yenilenecek) { location.reload(); return; }
     if (!denetimde) { denetimde = true; return; } // ilk kurulum
     // Yeni sürüme başka sekmeden geçildi: eski çekirdek yeni modüllerle karışmasın.
-    addEventListener('hashchange', () => location.reload(), { once: true });
+    addEventListener('hashchange', () => { if (!ekranKirli()) location.reload(); });
     haberVer();
   });
   if (swKayit.waiting && navigator.serviceWorker.controller) haberVer();
@@ -280,4 +299,5 @@ baglantiCiz();
 oturumVerisi();
 if (!isLoggedIn() && local.get('push-temizle')) pushCikis(); // önceki çıkışta SDK'ya ulaşılamamıştı
 startRouter({ root: $('icerik'), onRoute: rotaCiz, bootstrap });
+setTimeout(() => { if (isLoggedIn()) ekranlariHazirla(); }, 1200);
 if (document.readyState === 'complete') swKur(); else addEventListener('load', swKur);

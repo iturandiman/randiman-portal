@@ -390,7 +390,11 @@ function kur(root, ctx, baslangic) {
     if (!ham.trim()) { mount(sonucKutu, notice('Önce yapay zekanın yanıtını kutuya yapıştır.', 'warn')); yapistirAlan.focus(); return; }
     let sonuc = ayristir(ham);
     // Ekrandaki tablodan kopyalanan metinde gizli bağlantılar kaybolur; panodaki HTML'i de dene.
-    if (!sonuc.kisiler.length && panoHtml) { const h = ayristir(panoHtml); if (h.kisiler.length) sonuc = h; }
+    if (panoHtml) {
+      const h = ayristir(panoHtml);
+      const posta = (x) => x.kisiler.filter((k) => k.eposta).length;
+      if (h.kisiler.length && h.kisiler.length >= sonuc.kisiler.length && posta(h) >= posta(sonuc)) sonuc = h;
+    }
     panoHtml = '';
     if (!sonuc.kisiler.length) {
       const istemMi = durum.istem && ham.includes(durum.istem.slice(0, 80));

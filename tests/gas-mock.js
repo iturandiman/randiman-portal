@@ -107,6 +107,8 @@ function createGas({ simdi = null, secenek = {} } = {}) {
       const yil = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : duvar(simdiMs(), dosya.tz).year;
       return { ms: duvardanMs(yil, +m[2], +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0), dosya.tz) };
     }
+    m = t.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/); // yalnızca saat: 30.12.1899 tarihli hücre
+    if (m && +m[1] < 24 && +m[2] < 60) return { ms: duvardanMs(1899, 12, 30, +m[1], +m[2], +(m[3] || 0), dosya.tz) };
     const ay = t.match(/^(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık) (\d{1,4})$/i);
     if (ay) return { ms: duvardanMs(+ay[2] > 31 ? +ay[2] : duvar(simdiMs(), dosya.tz).year, ['oca', 'şub', 'mar', 'nis', 'may', 'haz', 'tem', 'ağu', 'eyl', 'eki', 'kas', 'ara'].indexOf(ay[1].toLocaleLowerCase('tr').slice(0, 3)) + 1, +ay[2] > 31 ? 1 : +ay[2], 0, 0, 0, dosya.tz) };
     if (/^\(\d+\)$/.test(t)) return { v: -Number(t.slice(1, -1)) };
@@ -233,6 +235,12 @@ function createGas({ simdi = null, secenek = {} } = {}) {
       getSheetId: () => s.id, getIndex: () => d.sekmeler.indexOf(s) + 1, getParent: () => d.api,
       getLastRow: () => son(0), getLastColumn: () => son(1), getMaxRows: () => s.satir, getMaxColumns: () => s.sutun,
       getRange: (r, c, nr = 1, nc = 1) => (typeof r === 'string' ? a1Coz(r) : aralik(r, c, nr, nc)),
+      getRangeList: (l) => {
+        if (!Array.isArray(l) || !l.length) throw hata('getRangeList boş olmayan bir A1 listesi bekler');
+        const araliklar = l.map(a1Coz);
+        const r = kati('RangeList', { getRanges: () => araliklar, setValue: (v) => { araliklar.forEach((x) => x.setValue(v)); return r; } });
+        return r;
+      },
       getDataRange: () => aralik(1, 1, Math.max(1, son(0)), Math.max(1, son(1))),
       appendRow: (satir) => {
         yazilabilir(d);

@@ -42,7 +42,12 @@ const toastKapat = new WeakMap(); // yer açmak için kaldırılan bildirim de o
 
 export function toast(mesaj, { tur = 'ok', sure, eylem, sayac = false } = {}) {
   const alan = document.getElementById('toastlar');
-  while (alan.children.length >= 3) toastKapat.get(alan.firstElementChild)();
+  // Geri alma süresi sayan bildirim, yenisi geldi diye kapanmaz.
+  while (alan.children.length >= 3) {
+    const eski = [...alan.children].find((t) => !t.classList.contains('toast--sayac'));
+    if (!eski) break;
+    toastKapat.get(eski)();
+  }
   const kapat = () => {
     clearTimeout(zaman);
     const odakta = kutu.contains(document.activeElement);
@@ -93,8 +98,26 @@ function erisimiGuncelle() {
   document.documentElement.classList.toggle('kilitli', yigin.length > 0);
 }
 
+/** Pencere açmadan düzenlenen ekranın kaydedilmemiş değişikliği: { kirliMi(), birak(), kayit() → sürmekte olan kayıt (Promise<boolean>) ya da null }. */
+let ekranTaslagi = null;
+export function ekranTaslagiBagla(t, signal) {
+  ekranTaslagi = t;
+  signal.addEventListener('abort', () => { if (ekranTaslagi === t) ekranTaslagi = null; }, { once: true });
+}
+export const ekranKirli = () => !!ekranTaslagi && ekranTaslagi.kirliMi();
+export const ekranTaslagiBirak = () => { if (ekranTaslagi) ekranTaslagi.birak(); };
+/** Router ekrandan çıkmadan önce sorar. Kayıt sürüyorsa bitmesi beklenir; başarısız olursa çıkılmaz, yazılanlar durur. */
+export async function ekrandanCikilsinMi() {
+  const kayit = ekranTaslagi && ekranTaslagi.kayit();
+  const cik = await confirm(kayit
+    ? { title: 'Kayıt sürüyor', message: 'Çıkarsan kayıt bitince ekrandan ayrılırsın. Kayıt başarısız olursa burada kalırsın, yazdıkların durur.', ok: 'Çık', cancel: 'Geri dön' }
+    : { title: 'Değişiklikler silinsin mi?', message: 'Yazdıkların kaydedilmedi. Çıkarsan kaybolur.', ok: 'Çık', cancel: 'Geri dön', danger: true });
+  return cik && (!kayit || await kayit);
+}
+addEventListener('beforeunload', (e) => { if (ekranKirli()) e.preventDefault(); });
+
 /** Kaydedilmemiş ya da gönderilmekte olan bir form açık mı? */
-export const kaydedilmemisVar = () => yigin.some((s) => s.mesgul || s.kirliMi());
+export const kaydedilmemisVar = () => ekranKirli() || yigin.some((s) => s.mesgul || s.kirliMi());
 
 const kapaninca = new Map();
 /** fn'i açık pencere yokken çalıştırır; ekranı yenileyen işler doldurulan formu silmesin. Aynı adla son verilen geçerlidir. */
@@ -149,7 +172,7 @@ addEventListener('popstate', () => {
     const ust = yigin[yigin.length - 1];
     if (ust.mesgul || ust.kirliMi()) {
       const d = yigin.length;
-      sirala(() => { for (let k = hedef + 1; k <= d; k++) history.pushState({ rpSheet: k }, ''); });
+      sirala(() => { for (let k = hedef + 1; k <= d; k++) history.pushState({ ...history.state, rpSheet: k }, ''); });
       if (!ust.mesgul) ust.sheet.close();
       return;
     }
@@ -246,7 +269,7 @@ export function openSheet({ title, subtitle, body, footer, size = 'md', dirty = 
   yigin.push(s);
   erisimiGuncelle();
   const d = yigin.length;
-  sirala(() => { if (yigin.includes(s)) { history.pushState({ rpSheet: d }, ''); s.kayitli = true; } });
+  sirala(() => { if (yigin.includes(s)) { history.pushState({ ...history.state, rpSheet: d }, ''); s.kayitli = true; } });
 
   // Dokunmatikte ilk alana odaklanmak klavyeyi aniden açar; yalnızca istenirse yapılır.
   const hedef = typeof initialFocus === 'string' ? pencere.querySelector(initialFocus) : initialFocus;
@@ -598,6 +621,7 @@ export function bindQuery(kutu, { action, data = {}, render, iskelet, signal }) 
   let hatada = false;
   const yerlestir = (v) => {
     const icerik = render(v);
+    if (icerik instanceof Node && icerik.parentNode === kutu) return; // ekran kendini yerinde güncelledi
     const odakta = kutu.contains(document.activeElement) ? document.activeElement.dataset.odak : '';
     mount(kutu, icerik);
     if (odakta) odagiGeriVer(odakta);

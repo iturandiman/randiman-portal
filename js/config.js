@@ -21,7 +21,6 @@ export const CONFIG = {
     mekanik: '',
     elektronik: '',
     organizasyon: '',
-    yk: '',
   },
 
   SHEETS: {

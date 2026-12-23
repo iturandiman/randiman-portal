@@ -44,7 +44,7 @@ export function cizelgeGorunumu(items, o) {
   const cizilen = gorunen.filter((x) => x.c && x.c.a <= sonGun && Math.max(x.c.b, x.c.gecikme ?? x.c.b) >= ilk);
   const disarida = gorunen.length - tarihsiz - cizilen.length;
 
-  const parca = (a, b, sinif) => el('span', {
+  const parca = (a, b, sinif) => b >= ilk && a <= sonGun && el('span', {
     class: ['tk-cizgi', sinif, a < ilk && 'tk-cizgi--soldan', b > sonGun && 'tk-cizgi--sagdan'],
     style: { left: `${yuzde(a)}%`, width: `${yuzde(b + 1) - yuzde(a)}%` },
   });

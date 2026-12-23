@@ -1,6 +1,6 @@
 # İTÜ Randıman Ana Takım Portalı
 
-Takımın tüm araçlarını tek yerde toplayan, telefona kurulabilen web uygulaması: fikir havuzu, atölye ihtiyaçları, sponsor listesi, görev takibi, Mail Bulucu, şirket sayfaları, finans ve bildirimler.
+Takımın tüm araçlarını tek yerde toplayan, telefona kurulabilen web uygulaması: fikir havuzu, atölye ihtiyaçları, atölye katılımı, sponsor listesi, görev takibi, Mail Bulucu, şirket sayfaları, finans ve bildirimler.
 
 Üç parçadan oluşur:
 
@@ -69,6 +69,7 @@ Sol menüdeki dişli simgesi **Proje Ayarları** > en altta **Komut dosyası öz
 | `UYELER_SHEET_ID`, `PORTAL_SHEET_ID`, `FINANS_SHEET_ID` | `setup()` | Yeni dosyaların kimlikleri |
 | `TOKEN_SECRET` | `setup()` | Oturumları imzalayan rastgele anahtar |
 | `APP_URL` | sen | Portalın adresi, 6. bölümden sonra |
+| `YK_DRIVE_URL` | sen | Yönetim Kurulu Drive klasörü; yalnızca `Rol` değeri `YK` ya da `Kaptan` olanlara görünür |
 | `ONESIGNAL_APP_ID`, `ONESIGNAL_REST_KEY` | sen | Bildirimler, 7. bölümde |
 
 Yeni özellik eklemek için **Komut dosyası özelliklerini düzenle** > **Komut dosyası özelliği ekle** > ad ve değeri yaz > **Kaydet**. Bu değerleri GitHub'a, WhatsApp'a ya da bir dosyaya yazma.
@@ -119,6 +120,8 @@ Dosyayı `Randıman YK` klasörünün **dışında**, kendi Drive'ında (Drive'�
 - Değişiklikler hemen geçerlidir, kaydetmek ya da yeniden yayınlamak gerekmez.
 
 **Üye çıkar:** `Aktif` değerini `Hayır` yap. Açık oturumu bir sonraki işleminde kapanır. Satırı silmek yerine pasif yapmak geçmişi takip etmeyi kolaylaştırır.
+
+**Nickname değiştir:** `Uyeler`deki değeri değiştirince **Randıman Portal** dosyasının `Katilim` sekmesindeki `Nickname` sütununda da eski adı yenisiyle değiştir (Ctrl+H); yoksa kişinin eski katılımı kopar.
 
 **Şifre değiştir:** `Sifre` hücresini değiştir. Kişinin bütün cihazlardaki oturumu kapanır, yeni şifreyle girer.
 
@@ -198,7 +201,7 @@ const SURUM = '1.0.1';   // 1.0.0 → 1.0.1 → 1.0.2 …
 - **Android:** Portalı Chrome'da aç, giriş yap, Profil ekranından bildirimleri aç.
 - **iPhone (iOS 16.4 ve üstü):** Portalı Safari'de aç > **Paylaş** > **Ana Ekrana Ekle**. Portalı **ana ekrandaki simgeden** aç, giriş yap, Profil'den bildirimleri aç. Safari sekmesinde açıkken iPhone bildirime izin vermez.
 
-Görev atanınca bildirim adı yazılan üyelere gider. Hiçbirinde bildirim açık değilse ya da yazılan ad hiçbir üyeyle eşleşmiyorsa ekibe gider. Bildirim metinleri gizli değildir; görev başlığına şifre, para ya da kişisel bilgi yazma.
+Görev atanınca bildirim adı yazılan üyelere gider. Hiçbirinde bildirim açık değilse ya da yazılan ad hiçbir üyeyle eşleşmiyorsa ekibe gider. Görev sonradan güncellenirse yeni eklenen sorumluya, sorun yaşanınca kaptana ve görevi atayana, tamamlanınca atayana bildirim gider. Bildirim metinleri gizli değildir; görev başlığına şifre, para ya da kişisel bilgi yazma.
 
 Alt departmanı boş bırakılmış Mekanik üyeler, üç mekanik ekibin de ekip bildirimini alır. Kişi tek ekipteyse Üyeler dosyasında alt departmanını doldur.
 
@@ -225,7 +228,7 @@ Eski dosya: `Randiman_Gorev_Takibi.xlsm`, `Görevler` sayfası (başlıklar 7. s
 | I `Bitiş_Tarihi` | `Bitiş tarihi` | Yalnızca tamamlananlarda |
 | J `Öncelik` | yok | `Acil`, `Yüksek`, `Orta` ya da `Düşük`; bilmiyorsan `Orta` |
 | K `Not` | `Not` | |
-| L `Puanlama` | `Puanlama` | 0-5 ya da boş |
+| L `Puanlama` | yok | Kullanılmıyor, boş bırak ama sütunu silme |
 | M `Denetleyen` | `Denetleyen kişi` | |
 | N `Geri_Bildirim` | `Geri bildirim` | |
 | O `Son_Güncelleme` | yok | Boş bırak |
@@ -285,6 +288,8 @@ Sheet dosyalarını **silme**; portal fikir, atölye ve sponsor dosyalarını ku
 
 URL değişmez, `js/config.js`'e dokunman gerekmez. **Yeni dağıtım** açarsan adres değişir ve portal eski kodu kullanmaya devam eder.
 
+**Yeni sekme geldiyse** (ör. atölye katılımı için `Katilim`): yeni kodu yapıştırdıktan sonra, dağıtmadan önce düzenleyicide `setup()`'ı bir kez yeniden çalıştır. Günlükte `Portal dosyası / Katilim sekmesi kuruldu.` yazmalı; var olan sekmelere ve kayıtlara dokunulmaz. Çalıştırılmazsa yalnızca o ekran "sunucu ayarları eksik" der, portalın kalanı çalışır.
+
 Yeni kod ek izin istiyorsa yayınlamadan önce düzenleyicide `setup()` çalıştırıp izni onayla.
 
 ---
@@ -300,6 +305,8 @@ Yeni kod ek izin istiyorsa yayınlamadan önce düzenleyicide `setup()` çalış
 | "Sunucu şu anda yoğun" | Aynı anda çok kişi kaydediyor. Birkaç saniye sonra yeniden dene |
 | Kod değişti ama etkisi yok | Sunucu: aynı dağıtıma yeni sürüm verilmemiş. Arayüz: `SURUM` artırılmamış. 11. bölüm |
 | Açılır listeye eklediğin seçenek portalda yok | Seçenekler 10 dakika bellekte tutulur, sonra gelir |
+| Kişinin eski atölye katılımı kayboldu | Nickname'i değişmiş. `Katilim` sekmesindeki eski nickname'leri de yenisiyle değiştir |
+| Elle girilen katılım görünmüyor | `Katilim` sekmesinde `Nickname` boş ya da farklı, `Tarih` okunamıyor ya da ileri bir gün. Saatleri `18:30` biçiminde yaz; okunamayan saat o günü "saatsiz" yapar |
 | Elle girilen görev görünmüyor | `Ekip` adı 8. bölümdeki listeyle aynı değil ya da `ID` boş |
 | Şifre doğru ama giriş olmuyor | `Aktif` sütunu `Evet` mi? Aynı nickname iki satırda mı? İki satır varsa üstteki geçerlidir |
 | Şifrenin başındaki sıfır kayboldu | Hücre biçimi sayı olmuş. **Biçim** > **Sayı** > **Düz metin** seç, şifreyi yeniden yaz |

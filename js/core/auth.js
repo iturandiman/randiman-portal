@@ -1,6 +1,6 @@
 /** Oturum: token ve kullanıcı bilgisi. */
 import { api, oturumBagla } from './api.js';
-import { clearCache, clearLocal, local } from './store.js';
+import { clearCache, clearLocal, clearOturumluk, local } from './store.js';
 
 const dinleyenler = new Set();
 let oturum = local.get('oturum');
@@ -58,6 +58,7 @@ addEventListener('storage', (e) => {
     return;
   }
   clearCache();
+  clearOturumluk();
   oturum = yeni && yeni.token ? yeni : null;
   duyur({ sebep: oturum ? 'giris' : 'cikis' });
 });

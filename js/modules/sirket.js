@@ -170,7 +170,7 @@ function kur(root, ctx, sirketId) {
       ])),
       el('div', { class: 'sheet__sil' }, button({ metin: 'Şirketi sil', ikon: 'sil', tur: 'tehlike', onClick: async () => {
         if (await sirketSilinsinMi(s, kisiler.length) === false) return;
-        sil('sirket', s.id, { geriAlininca: () => ctx.navigate(`sirket/${sirketId}`) });
+        sil('sirket', s.id, { ad: s.firma, geriAlininca: () => ctx.navigate(`sirket/${sirketId}`) });
         ctx.navigate('sirketler', { replace: true });
       } }))));
   }
@@ -208,7 +208,7 @@ function kur(root, ctx, sirketId) {
     const ilk = Object.fromEntries(['adSoyad', 'eposta', 'gorev', 'telefon', 'linkedin', 'durum', 'not'].map((a) => [a, k[a] || '']));
     const sonuc = await formSheet({
       title: 'Kişiyi düzenle', subtitle: `${k.kaynak || 'Kaynak yok'} · ${k.ekleyen} · ${k.tarih}`,
-      sil: (adim) => { if (adim === 'sil') sil('kisi', k.id); },
+      sil: (adim) => { if (adim === 'sil') sil('kisi', k.id, { ad: k.adSoyad || k.eposta }); },
       alanlar: [
         { ad: 'durum', etiket: 'İletişim durumu', tur: 'chips', zorunlu: true, deger: k.durum, secenekler: KISI_DURUMLARI },
         { ad: 'not', etiket: 'Not', tur: 'textarea', enCok: 1000, deger: k.not, yerTutucu: 'Görüşme notu, sonraki adım' },
@@ -256,6 +256,56 @@ function kur(root, ctx, sirketId) {
     }
   }
 
+  // ---------- Toplu durum ----------
+
+  const kisilerYaz = (degerler) => mutate('mailFinder.company', VERI, (v) => ({ ...v, kisiler: v.kisiler.map((k) => (degerler.has(k.id) ? { ...k, ...degerler.get(k.id) } : k)) }));
+
+  /** İyimser yazar; hata olursa herkes kendi önceki durumuna döner. `hedefler`: [{ id, durum }] (şimdiki hâlleri). */
+  async function durumGonder(hedefler, yeni) {
+    kisilerYaz(new Map(hedefler.map((k) => [k.id, { durum: yeni }])));
+    bekleyen++;
+    try {
+      const yanit = await api('mailFinder.bulkStatus', { ids: hedefler.map((k) => k.id), durum: yeni });
+      kisilerYaz(new Map(yanit.items.map((k) => [k.id, k])));
+      return yanit;
+    } catch (err) {
+      kisilerYaz(new Map(hedefler.map((k) => [k.id, { durum: k.durum }])));
+      throw err;
+    } finally { bekleyen--; tazele(); }
+  }
+
+  const topluHata = (err, bas) => { if (err.code !== 'AUTH_REQUIRED') toast(`${bas}, eski hâline döndü. ${hataMesaji(err)}`, { tur: 'danger' }); };
+
+  async function topluDurum(hedefler, yeni) {
+    if (hedefler.length > 200) { toast('Tek seferde en çok 200 kişi değiştirilebilir.', { tur: 'warn' }); return; }
+    const eskiler = hedefler.filter((k) => k.durum !== yeni).map((k) => ({ id: k.id, durum: k.durum }));
+    let yanit;
+    try { yanit = await durumGonder(hedefler, yeni); } catch (err) { topluHata(err, 'Durum değiştirilemedi'); return; }
+    if (!yanit.degisen) { toast(`Seçilen kişiler zaten: ${yeni}`, { tur: 'info' }); return; }
+    // Sheet'e elle yazılmış, listede olmayan bir eski durum geri yazılamaz.
+    const donulur = eskiler.filter((k) => KISI_DURUMLARI.includes(k.durum));
+    toast(`${yanit.degisen} kişi: ${yeni}`, donulur.length ? { sure: 10000, sayac: true, eylem: { metin: 'Geri al', fn: () => geriAl(donulur, yeni) } } : {});
+  }
+
+  async function geriAl(eskiler, yeni) {
+    // Bu arada silinen ya da başka bir duruma alınan kişiye dokunulmaz.
+    const duran = eskiler.filter((e) => kisiler.some((k) => k.id === e.id && k.durum === yeni));
+    const gruplar = KISI_DURUMLARI.map((d) => [d, duran.filter((e) => e.durum === d).map((e) => ({ id: e.id, durum: yeni }))]).filter(([, l]) => l.length);
+    const sonuclar = await Promise.allSettled(gruplar.map(([d, l]) => durumGonder(l, d)));
+    const hatali = sonuclar.find((s) => s.status === 'rejected');
+    const oldu = sonuclar.some((x) => x.status === 'fulfilled');
+    if (!duran.length) { toast('Bu kişilerin durumu sonradan değişmiş, geri alınacak bir şey yok.', { tur: 'info' }); return; }
+    if (hatali && oldu) { if (hatali.reason.code !== 'AUTH_REQUIRED') toast(`Bazı kişiler geri alınamadı, durumlarını kontrol et. ${hataMesaji(hatali.reason)}`, { tur: 'danger' }); } else if (hatali) topluHata(hatali.reason, 'Geri alınamadı');
+    else if (duran.length) toast('Eski durumlar geri getirildi');
+  }
+
+  async function topluDurumSec() {
+    const secili = kisiler.filter((k) => durum.secili.has(k.id));
+    const ortak = secili.every((k) => k.durum === secili[0].durum) ? secili[0].durum : null;
+    const yeni = await secimPenceresi({ title: 'Durumu değiştir', subtitle: `${secili.length} kişi seçili`, secenekler: KISI_DURUMLARI, deger: ortak, ikon: durumIkonu, ton: durumTonu });
+    if (yeni && !ctx.signal.aborted) topluDurum(secili, yeni);
+  }
+
   function mailAcildi(k) {
     if (k.durum !== 'Mail Atılmadı') return;
     toast(`${k.adSoyad || k.eposta} için maili gönderdin mi?`, { tur: 'info', sure: 12000, eylem: { metin: 'Mail Atıldı yap', fn: () => durumYaz(k, 'Mail Atıldı') } });
@@ -269,13 +319,17 @@ function kur(root, ctx, sirketId) {
       && (!a || normMetin([k.adSoyad, k.eposta, k.gorev, k.kaynak, k.not, k.ekleyen].join(' ')).includes(a)));
   };
 
-  function topluKopyala() {
+  async function topluKopyala() {
     const secili = kisiler.filter((k) => durum.secili.has(k.id));
     const hedef = secili.length ? secili : suzulen();
     const adresler = [...new Set(hedef.map((k) => epostaDuzelt(k.eposta)).filter((e) => e && !epostaSorunu(e)))];
     if (!adresler.length) { toast('Bu kişilerde kopyalanacak e-posta yok.', { tur: 'warn' }); return; }
-    const eksik = hedef.filter((k) => { const e = epostaDuzelt(k.eposta); return !e || epostaSorunu(e); }).length;
-    kopyala(adresler.join(durum.ayrac), `${adresler.length} adres kopyalandı${eksik ? `, ${eksik} kişinin geçerli e-postası yok` : ''}.`);
+    const gecerli = hedef.filter((k) => { const e = epostaDuzelt(k.eposta); return e && !epostaSorunu(e); });
+    const eksik = hedef.length - gecerli.length;
+    if (!await kopyala(adresler.join(durum.ayrac), '')) return;
+    const atilmamis = gecerli.filter((k) => k.durum === KISI_DURUMLARI[0]);
+    toast(`${adresler.length} adres kopyalandı${eksik ? `, ${eksik} kişinin geçerli e-postası yok` : ''}.`, atilmamis.length
+      ? { sure: 12000, eylem: { metin: 'Mail Atıldı yap', fn: () => topluDurum(kisiler.filter((k) => atilmamis.some((a) => a.id === k.id)), 'Mail Atıldı') } } : {});
   }
 
   function kisiSatiri(k) {
@@ -316,11 +370,12 @@ function kur(root, ctx, sirketId) {
     bag.ciz();
   } } });
   const hepsiMetin = el('span', { class: 'sayi' });
+  const durumBtn = button({ metin: 'Durumu değiştir', ikon: 'duzenle', onClick: topluDurumSec });
   const birakBtn = button({ metin: 'Seçimi bırak', tur: 'sade', onClick: () => { durum.secili.clear(); bag.ciz(); } });
   const ayracSec = segment({ etiket: 'Adresler arasındaki ayraç', deger: durum.ayrac, secenekler: AYRACLAR, onChange: (v) => { durum.ayrac = v; } });
   const araclar = el('div', { class: 'sk-arac' },
     el('div', { class: 'sira sira--arasi' }, el('label', { class: 'onay' }, hepsi, hepsiMetin), birakBtn),
-    el('div', { class: 'sk-arac__kopya' }, ayracSec.el, kopyaBtn));
+    el('div', { class: 'sk-arac__kopya' }, ayracSec.el, kopyaBtn, durumBtn));
 
   function aracCiz() {
     const gorunen = suzulen();
@@ -330,9 +385,9 @@ function kur(root, ctx, sirketId) {
     hepsi.indeterminate = gorunenSecili > 0 && !hepsi.checked;
     hepsi.disabled = !gorunen.length;
     hepsiMetin.textContent = n ? `${n} kişi seçili` : `Tümünü seç (${gorunen.length})`;
-    birakBtn.hidden = !n;
+    birakBtn.hidden = durumBtn.hidden = !n;
     const kaynak = n ? kisiler.filter((k) => durum.secili.has(k.id)) : gorunen;
-    const adet = new Set(kaynak.map((k) => k.eposta.toLowerCase()).filter(Boolean)).size;
+    const adet = new Set(kaynak.map((k) => epostaDuzelt(k.eposta)).filter((e) => e && !epostaSorunu(e))).size;
     kopyaBtn.lastElementChild.textContent = `${n ? 'Seçilen' : 'Görünen'} ${adet} adresi kopyala`;
     kopyaBtn.disabled = !adet;
   }
@@ -380,7 +435,7 @@ function kur(root, ctx, sirketId) {
     render(v) {
       const etkin = document.activeElement;
       const odak = root.contains(etkin) ? etkin.dataset.odak : '';
-      kisiler = v.kisiler;
+      kisiler = v.kisiler.map((k) => (k.durum ? k : { ...k, durum: KISI_DURUMLARI[0] })); // Sheet'e elle eklenen satırda boş olabilir
       for (const id of [...durum.secili]) if (!kisiler.some((k) => k.id === id)) durum.secili.delete(id);
       if (JSON.stringify(v.sirket) !== JSON.stringify(sirket)) { sirket = v.sirket; sirketCiz(); }
       suzgecler.hidden = araclar.hidden = !kisiler.length;

@@ -63,7 +63,7 @@ export async function openCreate(ctx, baslangic = {}) {
 async function openDetail(ctx, item) {
   const user = ctx.user || getUser();
   const yetkili = isOrgYetkili(user);
-  const silici = (adim) => { if (adim === 'sil') sil('fikir', item.id); };
+  const silici = (adim) => { if (adim === 'sil') sil('fikir', item.id, { ad: item.baslik }); };
 
   const ozet = el('div', { class: 'sira' },
     badge(item.durum, durumTonu(item.durum)),

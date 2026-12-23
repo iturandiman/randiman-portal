@@ -1,5 +1,5 @@
 /** Bellek önbelleği (bayat veriyi hemen ver, arkada yenile) ve `rp:` önekli cihaz deposu. */
-import { api } from './api.js';
+import { ApiError, api } from './api.js';
 
 const TTL = 60000;
 const kayitlar = new Map(); // anahtar → { action, data, value, var, zaman, istek, aboneler }
@@ -32,13 +32,14 @@ function yaz(k, value) {
   k.zaman = Date.now();
   k.surum++;
   yayinla(k);
+  diskPlanla(k.action);
 }
 
-function getir(k) {
+function getir(k, kaynak) {
   if (k.istek) return k.istek;
   const g = kusak;
   const surum = k.surum;
-  const istek = api(k.action, k.data).then(
+  const istek = (kaynak || api(k.action, k.data)).then(
     (value) => {
       if (k.istek === istek) k.istek = null;
       // İstek sürerken yerel güncelleme ya da geçersiz kılma olduysa bu yanıt eskidir.
@@ -53,6 +54,22 @@ function getir(k) {
   );
   k.istek = istek;
   return istek;
+}
+
+/**
+ * Bayat ya da hiç gelmemiş listeleri TEK istekte getirir. Apps Script'in her çağrıda bir saniyeyi bulan
+ * gidiş dönüşü böylece bir kez ödenir. Aynı anda bir ekran da isterse bu isteğe katılır.
+ */
+export function topluGetir(actions, ttl = TTL) {
+  const l = actions.map((a) => kayitAl(a, {})).filter((k) => !k.istek && (!k.var || Date.now() - k.zaman > ttl));
+  if (!l.length) return Promise.resolve();
+  if (l.length === 1) return getir(l[0]).catch(() => {});
+  const yanit = api('toplu', { istekler: l.map((k) => ({ action: k.action })) });
+  return Promise.all(l.map((k, i) => getir(k, yanit.then(({ sonuclar }) => {
+    const s = sonuclar[i];
+    if (s.ok) return s.data;
+    throw new ApiError(s.error.code, s.error.message, s.error);
+  })).catch(() => {})));
 }
 
 export function query(action, data = {}, { ttl = TTL, force = false } = {}) {
@@ -105,12 +122,52 @@ export function invalidate(action) {
 export function clearCache() {
   kusak++;
   kayitlar.clear();
+  clearTimeout(diskZaman);
+  diskSahibi = '';
+  local.remove(DISK);
+}
+
+// ---------- Son görülen veri ----------
+// Uygulama yeniden açılınca listeler anında görünsün diye cihazda durur; bayat sayılır ve hemen arkadan yenilenir.
+// Finans, şirket kişileri ve başkalarının katılımı yazılmaz. Çıkışta ve oturum düşünce silinir.
+
+const DISK = 'onbellek';
+const DISK_SURUM = 1; // kayıtların biçimi değişirse artır
+const DISK_AKSIYON = ['bootstrap', 'tasks.list', 'notifications.list', 'ideas.list', 'needs.list', 'sponsors.list', 'attendance.mine'];
+const DISK_SINIR = 1500000;
+let diskSahibi = '';
+let diskZaman = 0;
+
+function diskPlanla(action) {
+  if (!diskSahibi || !DISK_AKSIYON.includes(action)) return;
+  clearTimeout(diskZaman);
+  diskZaman = setTimeout(diskeYaz, 400);
+}
+export function diskeYaz() {
+  clearTimeout(diskZaman);
+  if (!diskSahibi) return;
+  const veri = {};
+  for (const a of DISK_AKSIYON) { const k = kayitlar.get(anahtar(a)); if (k && k.var) veri[a] = k.value; }
+  try {
+    const s = JSON.stringify({ surum: DISK_SURUM, sahip: diskSahibi, veri });
+    if (s.length <= DISK_SINIR) localStorage.setItem(ONEK + DISK, s); else localStorage.removeItem(ONEK + DISK);
+  } catch { /* depo dolu ya da kapalı: yalnızca hız kaybı */ }
+}
+/** Oturum açıkken, ilk ekran çizilmeden önce çağrılır. */
+export function diskAc(sahip) {
+  diskSahibi = sahip;
+  const d = local.get(DISK);
+  if (!d || d.surum !== DISK_SURUM || d.sahip !== sahip || !d.veri) return;
+  for (const a of DISK_AKSIYON) {
+    const k = kayitAl(a, {});
+    if (!k.var && d.veri[a]) { k.value = d.veri[a]; k.var = true; k.zaman = 0; }
+  }
 }
 
 // ---------- Cihaz deposu ----------
 
 const ONEK = 'rp:';
-const KALICI = ['yeni-uye']; // çıkışta silinmeyenler
+const KALICI = ['yeni-uye', 'tema']; // çıkışta silinmeyenler
 const yedek = new Map(); // gizli sekme ya da dolu depoda bellekte tut
 
 export const local = {
@@ -133,7 +190,18 @@ export const local = {
   },
 };
 
+/** Yalnızca bu sekmede, sayfa yeniden yüklenene kadar gereken kayıt. */
+export const oturumluk = {
+  get(ad) { try { return JSON.parse(sessionStorage.getItem(ONEK + ad)); } catch { return null; } },
+  set(ad, deger) { try { sessionStorage.setItem(ONEK + ad, JSON.stringify(deger)); } catch { /* depo kapalı ya da dolu */ } },
+  remove(ad) { try { sessionStorage.removeItem(ONEK + ad); } catch { /* depo kapalı */ } },
+};
+export function clearOturumluk() {
+  try { Object.keys(sessionStorage).filter((k) => k.startsWith(ONEK)).forEach((k) => sessionStorage.removeItem(k)); } catch { /* depo kapalı */ }
+}
+
 export function clearLocal() {
+  clearOturumluk();
   for (const k of [...yedek.keys()]) if (!KALICI.includes(k)) yedek.delete(k);
   try {
     Object.keys(localStorage)

@@ -75,7 +75,8 @@ function stubOlustur() {
 
   // ---- Sponsor ----
   const kisiSayisi = (id) => v.kisiler.filter((k) => k.sirketId === id).length;
-  const sponsorItem = (s, u) => (T.isOrgYetkili(u) ? { ...s, kisiSayisi: kisiSayisi(s.sirketId) }
+  const mailBekleyen = (id) => v.kisiler.filter((k) => k.sirketId === id && k.eposta && (!k.durum || k.durum === T.KISI_DURUMLARI[0])).length;
+  const sponsorItem = (s, u) => (T.isOrgYetkili(u) ? { ...s, kisiSayisi: kisiSayisi(s.sirketId), mailBekleyen: mailBekleyen(s.sirketId) }
     : { ...s, kisiSayisi: 0, kisi: '', unvan: '', eposta: '', telefon: '', iletisimKaynak: '', notlar: '' });
   const firmaEslesme = (ad, web, haric) => {
     const digerleri = v.sponsorlar.filter((s) => s !== haric);
@@ -114,7 +115,6 @@ function stubOlustur() {
     baslangic: (d) => tarih(d, 'baslangic', 'Başlangıç'), sonTarih: (d) => tarih(d, 'sonTarih', 'Son tarih'), durum: (d) => secim(d, 'durum', 'Durum', T.GOREV_DURUMLARI, { vars: 'Beklemede' }),
     oncelik: (d) => secim(d, 'oncelik', 'Öncelik', T.ONCELIKLER, { vars: 'Orta' }), not: (d) => metin(d, 'not', 'Not'), denetleyen: (d) => metin(d, 'denetleyen', 'Denetleyen', { max: 120 }),
     bitisTarihi: (d) => tarih(d, 'bitisTarihi', 'Bitiş tarihi', { ileriYok: true }), geriBildirim: (d) => metin(d, 'geriBildirim', 'Geri bildirim'),
-    puanlama: (d) => { if (d.puanlama === null || d.puanlama === '') return null; const n = Number(d.puanlama); if (!Number.isInteger(n) || n < 0 || n > 5) gecersiz('puanlama', 'Puan 0 ile 5 arasında olmalı.'); return n; },
   };
   const UYE_ALANLARI = ['durum', 'not', 'bitisTarihi'];
   const TAM_ALANLAR = Object.keys(GA);
@@ -200,7 +200,7 @@ function stubOlustur() {
       const alan = ['ekip', 'gorev', 'aciklama', 'sorumlular', 'baslangic', 'sonTarih', 'durum', 'oncelik', 'not', 'denetleyen'];
       const x = hepsi(d, GA, alan);
       if (!T.gorevAcilabilirEkipler(k).includes(x.ekip)) yasak('Bu ekibe görev açma yetkin yok.');
-      const g = { id: sonraki('G', v.gorevler), ...x, baslangic: x.baslangic || bugun(), atayan: u.adSoyad, bitisTarihi: x.durum === 'Tamamlandı' ? bugun() : '', puanlama: null, geriBildirim: '', sonGuncelleme: simdi() };
+      const g = { id: sonraki('G', v.gorevler), ...x, baslangic: x.baslangic || bugun(), atayan: u.adSoyad, bitisTarihi: x.durum === 'Tamamlandı' ? bugun() : '', geriBildirim: '', sonGuncelleme: simdi() };
       v.gorevler.unshift(g);
       const kisiler = v.uyeler.filter((y) => y.aktif === 'Evet' && x.sorumlular.some((s) => T.normMetin(s) === T.normMetin(y.adSoyad)));
       for (const h of kisiler.length ? kisiler.map((y) => ['kisi', y.nickname]) : [['ekip', x.ekip]]) {
@@ -267,6 +267,16 @@ function stubOlustur() {
       const y = secili(d, tanim, Object.keys(tanim));
       if (y.eposta && v.kisiler.some((x) => x !== k && x.sirketId === k.sirketId && x.eposta.toLowerCase() === y.eposta.toLowerCase())) throw new Hata('DUPLICATE', 'Bu e-posta bu şirkette zaten kayıtlı.');
       return { item: kisiCikti(Object.assign(k, y, { sonGuncelleme: simdi() })) };
+    },
+
+    'mailFinder.bulkStatus': (d, u) => {
+      orgYk(u);
+      if (!Array.isArray(d.ids) || !d.ids.length || d.ids.length > 200 || !d.ids.every((x) => typeof x === 'string' && x)) gecersiz('ids', '1 ile 200 arasında kişi seç.');
+      const durum = secim(d, 'durum', 'Durum', T.KISI_DURUMLARI, { z: true });
+      const l = [...new Set(d.ids)].map((id) => kayitBul(v.kisiler, { id }));
+      const degisen = l.filter((k) => k.durum !== durum);
+      for (const k of degisen) Object.assign(k, { durum, sonGuncelleme: simdi() });
+      return { items: l.map(kisiCikti), degisen: degisen.length };
     },
 
     'finance.summary': (d, u) => { ykMi(u); return { ozet: ozet(), sheetUrl: 'https://docs.google.com/spreadsheets/d/TEST-FINANS/edit' }; },

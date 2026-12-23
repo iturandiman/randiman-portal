@@ -36,7 +36,10 @@ const KISI_DURUMLARI = ['Mail Atılmadı', 'Mail Atıldı', 'Yanıt Bekleniyor',
 const KASALAR = ['Nakit', 'Maden Vakfı'];
 const HAREKET_TURLERI = ['Gelir', 'Harcama', 'Transfer'];
 const FIS_DURUMLARI = ['Fişli', 'Fişsiz'];
+const SORUN_SUSTURMA_DK = 30;
 const HATIRLATMA_FARKLARI = [3, 1, 0, -1];
+const KATILIM_EN_COK_DK = 16 * 60;
+const KATILIM_EN_COK_KISI = 100;
 
 /** `id` yalnızca takımın zaten bildiği üç dosyada yazılıdır; diğerleri Script Property'den okunur. */
 const DOSYALAR = {
@@ -51,6 +54,7 @@ const DOSYALAR = {
 /**
  * Sekmeler sütun KONUMUYLA okunur; `alanlar` sırası Sheet'teki sütun sırasıdır.
  *   zaman / tarih : sunucunun ürettiği ya da doğruladığı tarih sütunları (metin koruması eklenmez)
+ *   saat          : "HH:mm" sütunları; elle girilmiş saat hücresi de metne çevrilir
  *   ham           : biçimi doğrulanmış, korumasız yazılan sütunlar
  *   para          : hücrede TL, bellekte kuruş
  *   secim         : açılır liste sütunları ve Sheet'te liste yoksa geçerli değerler
@@ -112,6 +116,11 @@ const SEKMELER = {
     alanlar: ['id', 'tarih', 'tur', 'baslik', 'mesaj', 'hedefTur', 'hedef', 'baglanti', 'olusturan'],
     basliklar: ['ID', 'Tarih', 'Tur', 'Baslik', 'Mesaj', 'Hedef_Tur', 'Hedef', 'Baglanti', 'Olusturan'],
   },
+  katilim: {
+    dosya: 'portal', ad: 'Katilim', tarih: ['tarih'], zaman: ['kayitZamani'], saat: ['giris', 'cikis'],
+    alanlar: ['id', 'nickname', 'kisi', 'ekip', 'tarih', 'giris', 'cikis', 'not', 'ekleyen', 'kayitZamani'],
+    basliklar: ['ID', 'Nickname', 'Kisi', 'Ekip', 'Tarih', 'Giris', 'Cikis', 'Not', 'Ekleyen', 'Kayit_Zamani'],
+  },
   finans: {
     dosya: 'finans', ad: 'Finans', tarih: ['tarih'], zaman: ['kayitZamani', 'iptalZamani'], para: ['tutar'],
     alanlar: ['id', 'tarih', 'tur', 'kaynakKasa', 'hedefKasa', 'tutar', 'fisDurumu', 'kategori', 'aciklama', 'yapan', 'fisLinki', 'ekleyen',
@@ -123,7 +132,7 @@ const SEKMELER = {
 
 /**
  * Tek yetki noktası. Burada olmayan aksiyon UNKNOWN_ACTION döner.
- *   yetki : 'acik' (oturumsuz) | 'uye' | 'orgYk' | 'gorevAcan' | 'yk'; veri okunmadan önce denetlenir
+ *   yetki : 'acik' (oturumsuz) | 'uye' | 'orgYk' | 'gorevAcan' | 'yoneten' | 'yk'; veri okunmadan önce denetlenir
  *   yaz   : true ise script kilidi altında çalışır
  *   tekrar: true ise istekId ile yinelenen istek ilk yanıtı alır
  */
@@ -132,6 +141,7 @@ const AKSIYONLAR = {
   'auth.me': { yetki: 'uye', fn: (d, u) => ({ kullanici: kullaniciCikti_(u) }) },
   'bootstrap': { yetki: 'uye', fn: acilis_ },
   'notifications.list': { yetki: 'uye', fn: bildirimListe_ },
+  'toplu': { yetki: 'uye', fn: topluOku_ },
 
   'ideas.list': { yetki: 'uye', fn: fikirListe_ },
   'ideas.create': { yetki: 'uye', yaz: true, tekrar: true, fn: fikirEkle_ },
@@ -157,9 +167,17 @@ const AKSIYONLAR = {
 
   'tasks.delete': { yetki: 'gorevAcan', yaz: true, fn: gorevSil_ },
 
+  'attendance.mine': { yetki: 'uye', fn: katilimBenim_ },
+  'attendance.day': { yetki: 'yoneten', fn: katilimGunu_ },
+  'attendance.save': { yetki: 'yoneten', yaz: true, fn: katilimKaydet_ },
+  'attendance.summary': { yetki: 'yoneten', fn: katilimToplam_ },
+  'attendance.person': { yetki: 'yoneten', fn: katilimKisi_ },
+
   'mailFinder.company': { yetki: 'orgYk', fn: sirketGetir_ },
   'mailFinder.save': { yetki: 'orgYk', yaz: true, tekrar: true, fn: kisileriKaydet_ },
   'mailFinder.updateContact': { yetki: 'orgYk', yaz: true, fn: kisiGuncelle_ },
+
+  'mailFinder.bulkStatus': { yetki: 'orgYk', yaz: true, fn: kisiTopluDurum_ },
 
   'mailFinder.deleteContact': { yetki: 'orgYk', yaz: true, fn: kisiSil_ },
 
@@ -245,10 +263,33 @@ function aksiyonCalistir_(ad, govde) {
   return sonuc.veri;
 }
 
+/**
+ * Birden çok okuma aksiyonunu tek yürütmede çalıştırır; oturum ve dosyalar bir kez okunur.
+ * Her parça kendi yetkisinden geçer, birinin hatası diğerlerini bozmaz. Yazan ve oturumsuz aksiyonlar kabul edilmez.
+ */
+function topluOku_(d, u) {
+  const l = d.istekler;
+  if (!Array.isArray(l) || !l.length || l.length > 8) throw new ApiHata_('BAD_REQUEST', 'İstek okunamadı.');
+  return { sonuclar: l.map((x) => {
+    const ad = nesneMi_(x) && typeof x.action === 'string' ? x.action : '';
+    const tanim = Object.prototype.hasOwnProperty.call(AKSIYONLAR, ad) ? AKSIYONLAR[ad] : null;
+    try {
+      if (!tanim || tanim.yaz || tanim.yetki === 'acik' || ad === 'toplu') throw new ApiHata_('UNKNOWN_ACTION', 'Bilinmeyen işlem.');
+      yetkiDenetle_(tanim.yetki, u);
+      return { ok: true, data: tanim.fn(nesneMi_(x.data) ? x.data : {}, u) };
+    } catch (err) {
+      if (err instanceof ApiHata_) return { ok: false, error: err.zarf };
+      console.error('[toplu:' + ad + '] ' + (err && err.stack ? err.stack : err));
+      return { ok: false, error: { code: 'SERVER', message: 'Beklenmeyen bir hata oluştu. Biraz sonra tekrar dene.' } };
+    }
+  }) };
+}
+
 function yetkiDenetle_(yetki, u) {
   const izinli = yetki === 'uye'
     || (yetki === 'orgYk' && orgYkMi_(u))
     || (yetki === 'yk' && u.rol === 'YK')
+    || (yetki === 'yoneten' && (u.rol === 'YK' || u.rol === 'Kaptan'))
     || (yetki === 'gorevAcan' && gorevKapsami_(u).length > 0);
   if (!izinli) throw new ApiHata_('FORBIDDEN', 'Bu işlem için yetkin yok.');
 }
@@ -448,7 +489,10 @@ function acilis_(d, u) {
       secenekler[ad] = SEKMELER[ad].secim;
     }
   }
-  return { kullanici: kullaniciCikti_(u), bugun: bugun_(), kisiler: kisiler, secenekler: secenekler };
+  const yanit = { kullanici: kullaniciCikti_(u), bugun: bugun_(), kisiler: kisiler, secenekler: secenekler };
+  // Adres herkese açık repoda durmaz; yalnızca YK ve kaptanlara gider. Klasörün kendi Drive izni ayrıca geçerlidir.
+  if (u.rol === 'YK' || u.rol === 'Kaptan') yanit.ykDrive = ozellik_('YK_DRIVE_URL');
+  return yanit;
 }
 
 // ===================================================================================
@@ -507,7 +551,7 @@ function tabloOku_(anahtar) {
     const veri = {};
     let dolu = false;
     tanim.alanlar.forEach((ad, j) => {
-      veri[ad] = hucreOku_(r[j], ad, tanim, tz);
+      veri[ad] = icinde_(tanim.saat, ad) ? saatOku_(r[j], () => sekme.getRange(i + 2, j + 1).getDisplayValue()) : hucreOku_(r[j], ad, tanim, tz);
       if (r[j] !== '' && String(r[j]).trim() !== '' && !(tanim.secim && tanim.secim[ad])) dolu = true;
     });
     if (!dolu) return;
@@ -524,6 +568,24 @@ function hucreOku_(v, ad, tanim, tz) {
   const zamanli = icinde_(tanim.zaman, ad);
   const s = hucreMetin(v, tz, zamanli);
   return zamanli || icinde_(tanim.tarih, ad) ? tarihDuzelt_(s) : s;
+}
+
+/**
+ * Saat hücresi → "HH:mm"; anlaşılamazsa hücredeki metin. Sheets saati 30.12.1899 tarihli Date olarak verir ve o günün
+ * İstanbul saati GMT+01:56'dır; dönüşüm dakika kaydırabildiği için hücrede görünen metin okunur.
+ */
+function saatOku_(v, goster) {
+  if (typeof v === 'number' && v >= 0 && v < 1) return gunSaati_(Math.round(v * 1440));
+  const s = v instanceof Date ? String(goster()).trim() : hucreMetin(v);
+  let m = s.match(/(?:^|\s)(\d{1,2})[:.](\d{2})(?::\d{2})?\s*(AM|PM|ÖÖ|ÖS)?$/i);
+  if (!m && /^\d{1,2}$/.test(s)) m = [s, s, '00'];
+  if (m) {
+    const ek = String(m[3] || '').toUpperCase();
+    const saat = ek ? (+m[1] % 12) + (ek === 'PM' || ek === 'ÖS' ? 12 : 0) : +m[1];
+    if (saat < 24 && +m[2] < 60) return gunSaati_(saat * 60 + +m[2]);
+    if (saat === 24 && +m[2] === 0) return '00:00';
+  }
+  return /^0[.,]\d+$/.test(s) ? gunSaati_(Math.round(Number(s.replace(',', '.')) * 1440)) : s;
 }
 
 function kimlikVer_(t, kayit) {
@@ -576,8 +638,17 @@ function numara_(id) {
   const m = String(id).match(/^[A-Z]-(\d{1,9})$/);
   return m ? Number(m[1]) : 0;
 }
-function sonrakiNo_(t, onek) {
-  return t.kayitlar.reduce((m, k) => Math.max(m, k.id.slice(0, 2) === onek ? numara_(k.id) : 0), 0) + 1;
+/** Silinen numara yeniden verilmez: eski bildirim ve bağlantılar başka kaydı göstermesin. */
+const enBuyukNo_ = (t, onek) => t.kayitlar.reduce((m, k) => Math.max(m, k.id.slice(0, 2) === onek ? numara_(k.id) : 0), Number(ozellik_('SON_NO_' + onek[0])) || 0);
+function sonrakiNo_(t, onek) { return enBuyukNo_(t, onek) + 1; }
+const NUMARALI = ['G-', 'M-', 'B-', 'V-'];
+function silinenNoSakla_(t, kayitlar) {
+  NUMARALI.forEach((onek) => {
+    const n = kayitlar.reduce((m, k) => Math.max(m, k.id.slice(0, 2) === onek ? numara_(k.id) : 0), 0);
+    if (!n || n < enBuyukNo_(t, onek)) return; // daha büyüğü tabloda duruyor
+    PropertiesService.getScriptProperties().setProperty('SON_NO_' + onek[0], String(n));
+    ISTEK.ozellik['SON_NO_' + onek[0]] = String(n);
+  });
 }
 const noYaz_ = (onek, n) => onek + ('0000' + n).slice(-Math.max(4, String(n).length));
 
@@ -695,6 +766,13 @@ function zamanSirasi_(metin) {
   if (g == null) return -1;
   const s = metin.match(/(\d{2}):(\d{2})$/);
   return g * 1440 + (s ? +s[1] * 60 + +s[2] : 0);
+}
+/** Gece yarısından beri geçen dakika → "HH:mm" */
+const gunSaati_ = (dk) => ('0' + Math.floor(dk % 1440 / 60)).slice(-2) + ':' + ('0' + dk % 60).slice(-2);
+/** "HH:mm" → dakika; geçersizse null. */
+function dakika_(s) {
+  const m = String(s).match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+  return m ? +m[1] * 60 + +m[2] : null;
 }
 /**
  * Elle yazılmış 5.1.2027, 05/01/2027 ya da 2027-01-05 biçimlerini gg.aa.yyyy'ye çevirir. Excel'den metin
@@ -859,13 +937,25 @@ const GIZLI_SPONSOR_ALANLARI = ['kisi', 'unvan', 'eposta', 'telefon', 'iletisimK
 
 function sponsorCikti_(k, u, sayilar) {
   const x = Object.assign({ id: k.id, sirketId: k.temelId, kisiSayisi: 0 }, k.veri);
-  if (orgYkMi_(u)) x.kisiSayisi = (sayilar || kisiSayilari_())['k:' + k.temelId] || 0;
-  else GIZLI_SPONSOR_ALANLARI.forEach((a) => { x[a] = ''; });
+  if (orgYkMi_(u)) {
+    const s = (sayilar || kisiSayilari_())['k:' + k.temelId];
+    x.kisiSayisi = s ? s.toplam : 0;
+    x.mailBekleyen = s ? s.bekleyen : 0;
+  } else {
+    GIZLI_SPONSOR_ALANLARI.forEach((a) => { x[a] = ''; });
+    // Sil düğmesi yalnızca sunucunun kabul edeceği durumda çıksın.
+    x.silinebilir = kendiKaydi_(u, k.veri.arastiran) && !kisiSayilari_()['k:' + k.temelId];
+  }
   return x;
 }
+/** Şirket başına kişi sayısı ve e-postası olup henüz mail atılmamış (boş durum dahil) kişi sayısı. */
 function kisiSayilari_() {
   const s = {};
-  tabloOku_('kisiler').kayitlar.forEach((k) => { s['k:' + k.veri.sirketId] = (s['k:' + k.veri.sirketId] || 0) + 1; });
+  tabloOku_('kisiler').kayitlar.forEach((k) => {
+    const x = s['k:' + k.veri.sirketId] || (s['k:' + k.veri.sirketId] = { toplam: 0, bekleyen: 0 });
+    x.toplam++;
+    if ((!k.veri.durum || k.veri.durum === KISI_DURUMLARI[0]) && k.veri.eposta) x.bekleyen++;
+  });
   return s;
 }
 
@@ -1046,6 +1136,25 @@ function kisiGuncelle_(d) {
   return { item: kisiCikti_(tabloGuncelle_(t, k, y)) };
 }
 
+/** Ya hep ya hiç: önce bütün kimlikler bulunur. Yalnızca durum ve son güncelleme hücreleri, sütun başına tek çağrıyla yazılır. */
+function kisiTopluDurum_(d) {
+  const ham = hamDeger_(d, 'ids');
+  if (!Array.isArray(ham) || !ham.length || ham.length > 200 || !ham.every((x) => typeof x === 'string' && x)) gecersiz_('ids', '1 ile 200 arasında kişi seç.');
+  const durum = secimAl_(d, 'durum', 'Durum', KISI_DURUMLARI);
+  const t = tabloOku_('kisiler');
+  const kayitlar = Array.from(new Set(ham)).map((id) => kayitBul_(t, id));
+  const degisen = kayitlar.filter((k) => k.veri.durum !== durum);
+  if (degisen.length) {
+    const y = { durum: durum, sonGuncelleme: simdi_() };
+    Object.keys(y).forEach((ad) => {
+      const sutun = String.fromCharCode(65 + t.tanim.alanlar.indexOf(ad));
+      t.sekme.getRangeList(degisen.map((k) => sutun + k.satir)).setValue(hucreYaz_(y[ad], ad, t.tanim));
+    });
+    degisen.forEach((k) => { Object.assign(k.veri, y); });
+  }
+  return { items: kayitlar.map(kisiCikti_), degisen: degisen.length };
+}
+
 // ===================================================================================
 // 9. Görevler
 // ===================================================================================
@@ -1071,15 +1180,8 @@ function sorumlularAl_(d) {
 }
 const sorumluListesi_ = (hucre) => hucre.split(',').map((x) => x.trim()).filter(Boolean);
 
-function puanAl_(d) {
-  const v = hamDeger_(d, 'puanlama');
-  if (v === null || v === '') return '';
-  const n = typeof v === 'string' && /^[0-5]$/.test(v.trim()) ? Number(v) : v;
-  if (typeof n !== 'number' || Math.floor(n) !== n || n < 0 || n > 5) gecersiz_('puanlama', 'Puan 0 ile 5 arasında tam sayı olmalı.');
-  return String(n);
-}
 
-/** Değerler hücreye yazılacak biçimdedir (sorumlular birleşik metin, puan metin). */
+/** Değerler hücreye yazılacak biçimdedir (sorumlular birleşik metin). */
 const GOREV_ALANLARI = {
   ekip: (d) => secimAl_(d, 'ekip', 'Ekip', EKIP_ADLARI),
   gorev: (d) => metinAl_(d, 'gorev', 'Görev', { zorunlu: true, enAz: 3, enCok: 200 }),
@@ -1091,7 +1193,6 @@ const GOREV_ALANLARI = {
   oncelik: (d) => secimAl_(d, 'oncelik', 'Öncelik', ONCELIKLER),
   not: (d) => metinAl_(d, 'not', 'Not', { enCok: 1000, cokSatir: true }),
   bitisTarihi: (d) => tarihAl_(d, 'bitisTarihi', 'Bitiş tarihi', { ileriYok: true }),
-  puanlama: puanAl_,
   denetleyen: (d) => metinAl_(d, 'denetleyen', 'Denetleyen', { enCok: 120 }),
   geriBildirim: (d) => metinAl_(d, 'geriBildirim', 'Geri bildirim', { enCok: 1000, cokSatir: true }),
 };
@@ -1100,10 +1201,11 @@ const GOREV_ALANLARI = {
 const gorevEkibi_ = (k) => EKIP_ADLARI.find((e) => normMetin(e) === normMetin(k.veri.ekip)) || k.veri.ekip;
 
 function gorevCikti_(k) {
-  const v = k.veri;
-  return Object.assign({}, v, {
+  const v = Object.assign({}, k.veri);
+  delete v.puanlama; // kullanılmıyor; sütun Sheet'te yer tutar, sonrakiler kaymasın
+  return Object.assign(v, {
     ekip: gorevEkibi_(k), durum: v.durum || 'Beklemede',
-    sorumlular: sorumluListesi_(v.sorumlular), puanlama: /^[0-5]$/.test(v.puanlama) ? Number(v.puanlama) : null,
+    sorumlular: sorumluListesi_(v.sorumlular),
   });
 }
 
@@ -1171,7 +1273,14 @@ function gorevGuncelle_(d, u) {
     y.bitisTarihi = bugun_();
   }
   y.sonGuncelleme = simdi_();
-  return { item: gorevCikti_(tabloGuncelle_(t, k, y)) };
+  // Bildirimler sekmesi gerekiyorsa görev yazılmadan önce okunur; okunamazsa geçiş kaybolmasın.
+  const olaylar = gorevOlaylari_(eski, { id: k.id, veri: Object.assign({}, eski, y) }, u);
+  tabloGuncelle_(t, k, y);
+  if (olaylar.length) {
+    bildirimYaz_(olaylar.reduce((l, o) => l.concat(o.kisiler.map((x) => Object.assign({}, o.bildirim, { hedefTur: 'kisi', hedef: x.nickname }))), []));
+    ISTEK.sonra = () => { pushGonder_(olaylar.map((o) => ({ bildirim: Object.assign({}, o.bildirim, { mesaj: o.pushMesaji }), filtre: kisiFiltresi_(o.kisiler) }))); };
+  }
+  return { item: gorevCikti_(k) };
 }
 
 // ===================================================================================
@@ -1256,10 +1365,16 @@ function finansIptal_(d, u) {
 
 /** Satırlar aşağıdan yukarı silinir, böylece kalanların numarası kaymaz. */
 function tabloSil_(t, kayitlar) {
+  silinenNoSakla_(t, kayitlar);
   const satirlar = kayitlar.map((k) => k.satir).sort((a, b) => b - a);
   // Sheets, dondurulmuş başlık dışındaki bütün satırların silinmesine izin vermez.
   if (t.sekme.getMaxRows() - satirlar.length < 2) t.sekme.insertRowsAfter(t.sekme.getMaxRows(), 1);
-  satirlar.forEach((s) => t.sekme.deleteRow(s));
+  for (let i = 0; i < satirlar.length;) { // bitişik satırlar tek çağrıda
+    let n = 1;
+    while (satirlar[i + n] === satirlar[i] - n) n++;
+    t.sekme.deleteRows(satirlar[i] - n + 1, n);
+    i += n;
+  }
 }
 /** Kayıtlarda yalnızca ad durur: adsız ya da adı başka bir üyeyle aynı olan kişi, kaydın sahibi sayılmaz. */
 function kendiKaydi_(u, ad) {
@@ -1345,14 +1460,92 @@ function gorevHedefi_(k) {
   };
 }
 
+/** Kapsamında bu ekip olan aktif kaptanlar; ortak ekiplerde kaptan yoksa YK. */
+function ekipKaptanlari_(ekip) {
+  const l = uyeler_().filter((x) => x.aktif && x.rol === 'Kaptan' && gorevKapsami_(x).indexOf(ekip) >= 0);
+  return l.length || (ekip !== TUM_TAKIM && ekip !== YONETIM) ? l : uyeler_().filter((x) => x.aktif && x.rol === 'YK');
+}
+
+/** Görevi atayan; adı tek bir üyeyi göstermiyorsa, üye pasifse ya da ekibi artık göremiyorsa null. */
+function gorevAtayani_(k) {
+  const ad = normMetin(k.veri.atayan);
+  const l = uyeler_().filter((x) => x.adSoyad !== ADSIZ && normMetin(x.adSoyad) === ad);
+  return l.length === 1 && l[0].aktif && gorunurEkipler_(l[0]).indexOf(gorevEkibi_(k)) >= 0 ? l[0] : null;
+}
+
+/**
+ * Güncellemenin doğurduğu bildirimler: [{ bildirim, pushMesaji, kisiler }]. `eski` önceki değerler, `k` yeni hâldir.
+ * Yalnızca kişiye gider, ekibe düşmez. Kişi başına tek bildirim; aynı görevde aynı tür bildirimi bugün alan yeniden almaz (sorunda süre SORUN_SUSTURMA_DK).
+ */
+function gorevOlaylari_(eski, k, u) {
+  const v = k.veri;
+  const gecti = (durum) => v.durum === durum && eski.durum !== durum;
+  const adaylar = []; // öncelik sırasıyla
+  if (gecti('Sorun Yaşandı')) {
+    const harfler = Array.from(v.not.replace(/\s+/g, ' ').trim());
+    const not = harfler.length > 140 ? harfler.slice(0, 139).join('').trim() + '…' : harfler.join('');
+    adaylar.push({
+      tur: 'sorun', baslik: 'Sorun yaşandı: ', mesaj: 'Bildiren: ' + u.adSoyad + (not ? '. Not: ' + not : ''),
+      pushMesaji: not ? 'Not için portala bak.' : 'Ayrıntı için portala bak.', // push gizli değildir, not yazılmaz
+      kisiler: ekipKaptanlari_(gorevEkibi_(k)).concat(gorevAtayani_(k) || []),
+    });
+  }
+  if (gecti('Tamamlandı')) {
+    const atayan = gorevAtayani_(k);
+    adaylar.push({
+      tur: 'tamamlandi', baslik: 'Tamamlandı: ', mesaj: 'Tamamlayan: ' + u.adSoyad, pushMesaji: 'Ayrıntı için portala bak.',
+      kisiler: atayan ? [atayan] : ekipKaptanlari_(gorevEkibi_(k)),
+    });
+  }
+  const onceki = new Set(sorumluListesi_(eski.sorumlular).map(normMetin));
+  const eklenen = new Set(sorumluListesi_(v.sorumlular).map(normMetin).filter((ad) => !onceki.has(ad)));
+  if (eklenen.size) {
+    const mesaj = v.sonTarih ? 'Son tarih ' + v.sonTarih : 'Son tarih yok';
+    adaylar.push({
+      tur: 'gorev', baslik: 'Sana görev atandı: ', mesaj: mesaj, pushMesaji: mesaj,
+      kisiler: gorevHedefi_(k).kisiler.filter((x) => x.adSoyad !== ADSIZ && eklenen.has(normMetin(x.adSoyad))),
+    });
+  }
+
+  const kisi = (x) => normMetin(x.nickname);
+  const alan = new Set([kisi(u)]);
+  if (!adaylar.some((a) => a.kisiler.some((x) => !alan.has(kisi(x))))) return [];
+  const baglanti = '#/isler?gorev=' + k.id;
+  const bugun = bugun_();
+  const sorunMesaji = adaylar[0].tur === 'sorun' ? adaylar[0].mesaj : ''; // notu değişen sorun yeni sorundur
+  const yazilmis = new Set(tabloOku_('bildirimler').kayitlar.map((b) => b.veri)
+    .filter((b) => b.baglanti === baglanti && b.hedefTur === 'kisi' && b.tarih.slice(0, 10) === bugun
+      // Aynı gün yeniden çıkan sorun kaçmasın; yalnızca kısa süreli ileri geri oynatma susturulur.
+      && (b.tur !== 'sorun' || (b.mesaj === sorunMesaji && zamanSirasi_(simdi_()) - zamanSirasi_(b.tarih) < SORUN_SUSTURMA_DK)))
+    .map((b) => b.tur + '|' + normMetin(b.hedef)));
+  return adaylar.map((a) => ({
+    bildirim: { tur: a.tur, baslik: a.baslik + v.gorev, mesaj: a.mesaj, baglanti: baglanti, olusturan: u.adSoyad },
+    pushMesaji: a.pushMesaji,
+    kisiler: a.kisiler.filter((x) => {
+      if (alan.has(kisi(x)) || yazilmis.has(a.tur + '|' + kisi(x))) return false;
+      alan.add(kisi(x));
+      return true;
+    }),
+  })).filter((o) => o.kisiler.length);
+}
+
 const etiket_ = (ad, deger) => ({ field: 'tag', key: ad, relation: '=', value: deger });
 const veya_ = (l) => l.reduce((s, f, i) => s.concat(i ? [{ operator: 'OR' }, f] : [f]), []);
 const kisiFiltresi_ = (kisiler) => veya_(kisiler.map((x) => etiket_('user', normMetin(x.nickname))));
+/**
+ * Ekip bildirimi, o an aktif olan üyelere tek tek gider; pasif yapılan üyenin telefonu hemen susar.
+ * Boş dizi "alıcı yok" demektir ve gönderilmez (filtresiz istek herkese giderdi).
+ */
 function ekipFiltresi_(ekip) {
-  if (ekip === TUM_TAKIM) return [{ field: 'tag', key: 'user', relation: 'exists' }];
-  if (ekip === YONETIM) return veya_([etiket_('dept', YONETIM), etiket_('role', 'YK')]);
-  if (MEKANIK_EKIPLER.indexOf(ekip) >= 0) return veya_([etiket_('dept', ekip), etiket_('dept', 'Mekanik')]);
-  return [etiket_('dept', ekip)];
+  const l = uyeler_().filter((x) => {
+    if (!x.aktif) return false;
+    const e = asilEkip_(x);
+    if (ekip === TUM_TAKIM) return true;
+    if (ekip === YONETIM) return e === YONETIM || x.rol === 'YK';
+    return e === ekip || (e === 'Mekanik' && MEKANIK_EKIPLER.indexOf(ekip) >= 0);
+  });
+  // OneSignal bir istekte 200 süzgeç kabul eder: kişi başına bir etiket ve bir OR.
+  return kisiFiltresi_(l.slice(0, 100));
 }
 
 function pushAyari_() {
@@ -1377,9 +1570,14 @@ function gorevPush_(b, hedef) {
  * Her mesaj için 'gitti' | 'alici-yok' | 'hata' döndürür, hata fırlatmaz.
  * OneSignal alıcı bulamadığında da 200 verir; mesajın oluştuğunu yalnızca dolu `id` gösterir.
  */
-function pushGonder_(l) {
+function pushGonder_(hepsi) {
   const ayar = pushAyari_();
-  if (!ayar || !l.length) return l.map(() => 'hata');
+  if (!ayar || !hepsi.length) return hepsi.map(() => 'hata');
+  const l = hepsi.filter((x) => x.filtre.length);
+  if (l.length < hepsi.length) {
+    const s = l.length ? pushGonder_(l) : [];
+    return hepsi.map((x) => (x.filtre.length ? s.shift() : 'alici-yok'));
+  }
   const istekler = l.map((x) => {
     const govde = {
       app_id: ayar.appId, target_channel: 'push', filters: x.filtre,
@@ -1445,6 +1643,242 @@ function gunlukHatirlatma() {
 }
 
 // ===================================================================================
+// 13. Atölye katılımı (SOZLESME 1.13)
+// ===================================================================================
+
+/** Sezon 1 Eylül'de başlar, 31 Ağustos'ta biter. */
+function sezonBasi_(gun) {
+  const t = new Date(gun * 86400000);
+  return Date.UTC(t.getUTCFullYear() - (t.getUTCMonth() < 8 ? 1 : 0), 8, 1) / 86400000;
+}
+/** Haftanın pazartesisi; 1970-01-01 perşembedir. */
+const haftaBasi_ = (gun) => gun - (gun + 3) % 7;
+const gunYaz_ = (gun) => tarihYaz_(new Date(gun * 86400000));
+
+/** Nickname'in geri çevrilemeyen, kararlı karşılığı; istemci kişiyi bununla gösterir. */
+const katilimKodu_ = (nick, gizli) => hex_(Utilities.computeHmacSha256Signature('\nkatilim\n' + nick, gizli, Utilities.Charset.UTF_8)).slice(0, 24);
+
+/**
+ * Yönetenin katılımını girip gördüğü üyeler (pasifler dahil): [{ uye, nick, kod }]. YK herkesi, kaptan kendi ekibini ve kendisini.
+ * Mekanikte alt departmanı boş kaptan bütün Mekaniği, alt departmanı boş üyeyi her Mekanik kaptanı görür. Görev kapsamından bağımsızdır.
+ */
+function katilimKapsami_(u) {
+  const ben = normMetin(u.nickname);
+  const gizli = tokenAnahtari_();
+  const gorulen = new Set();
+  return uyeler_().map((x) => ({ uye: x, nick: normMetin(x.nickname) })).filter((k) => {
+    if (gorulen.has(k.nick)) return false; // aynı nickname iki satırdaysa ilki geçerlidir
+    gorulen.add(k.nick);
+    const x = k.uye;
+    return u.rol === 'YK' || k.nick === ben || (!!u.anaDepartman && x.anaDepartman === u.anaDepartman
+      && (u.anaDepartman !== 'Mekanik' || !u.altDepartman || !x.altDepartman || x.altDepartman === u.altDepartman));
+  }).map((k) => Object.assign(k, { kod: katilimKodu_(k.nick, gizli) }));
+}
+
+/**
+ * Liste ve toplamların ortak satır kümesi: nickname → (gün → { gun, kayit, fazla }). Nickname'i boş, tarihi okunamayan
+ * ya da gelecekte olan satır hiçbir yerde sayılmaz. Aynı kişi ve güne elle ikinci satır yazılmışsa üstteki geçerlidir.
+ */
+function katilimTablosu_() {
+  const bugun = gunNo_(bugun_());
+  const kisiler = new Map();
+  tabloOku_('katilim').kayitlar.forEach((k) => {
+    const nick = normMetin(k.veri.nickname);
+    const gun = gunNo_(k.veri.tarih);
+    if (!nick || gun == null || gun > bugun) return;
+    if (!kisiler.has(nick)) kisiler.set(nick, new Map());
+    const g = kisiler.get(nick);
+    if (g.has(gun)) g.get(gun).fazla.push(k); else g.set(gun, { gun: gun, kayit: k, fazla: [] });
+  });
+  return kisiler;
+}
+
+/** Dakika; saatlerden biri yoksa, okunamıyorsa ya da süre 16 saati aşıyorsa 0 (saatsiz gün). Çıkış girişten büyük değilse ertesi gündür. */
+function katilimSuresi_(giris, cikis) {
+  const a = dakika_(giris);
+  const b = dakika_(cikis);
+  if (a == null || b == null) return 0;
+  const dk = b > a ? b - a : b + 1440 - a;
+  return dk <= KATILIM_EN_COK_DK ? dk : 0;
+}
+
+/** Hücredeki değerlerin kullanılabilir hâli; okunamayan saat boştur. */
+function katilimDegeri_(v) {
+  const giris = dakika_(v.giris) == null ? '' : v.giris;
+  return { giris: giris, cikis: giris && dakika_(v.cikis) != null ? v.cikis : '', not: v.not };
+}
+
+const katilimMetni_ = (y) => (y.giris ? 'giriş ' + y.giris + (y.cikis ? ', çıkış ' + y.cikis : ', çıkış yok') : 'saat yok') + (y.not ? ', not var' : '');
+
+/** Süre, girişin yazıldığı güne aittir; gece yarısını, haftayı ya da sezonu aşsa da bölünmez. */
+function katilimOzeti_(gunler, bugun) {
+  const s = { hafta: { gun: 0, dk: 0, saatsiz: 0 }, sezon: { gun: 0, dk: 0, saatsiz: 0 } };
+  const bas = { hafta: haftaBasi_(bugun), sezon: sezonBasi_(bugun) };
+  gunler.forEach((x) => {
+    const dk = katilimSuresi_(x.kayit.veri.giris, x.kayit.veri.cikis);
+    Object.keys(bas).forEach((a) => {
+      if (x.gun < bas[a]) return;
+      s[a].gun++;
+      s[a].dk += dk;
+      if (!dk) s[a].saatsiz++;
+    });
+  });
+  return s;
+}
+
+/** Bir kişinin bu sezonki günleri (yeniden eskiye) ve özeti. */
+function katilimDokumu_(nick) {
+  const bugun = gunNo_(bugun_());
+  const gunler = katilimTablosu_().get(nick) || new Map();
+  const l = Array.from(gunler.values()).filter((x) => x.gun >= sezonBasi_(bugun)).sort((a, b) => b.gun - a.gun);
+  return {
+    items: l.map((x) => {
+      const v = x.kayit.veri;
+      return Object.assign({ tarih: gunYaz_(x.gun) }, katilimDegeri_(v), { dk: katilimSuresi_(v.giris, v.cikis), ekleyen: v.ekleyen });
+    }),
+    ozet: katilimOzeti_(gunler, bugun), bugun: gunYaz_(bugun),
+  };
+}
+function katilimBenim_(d, u) { return katilimDokumu_(normMetin(u.nickname)); }
+
+const kisiBilgisi_ = (k) => ({ kod: k.kod, adSoyad: k.uye.adSoyad, ekip: asilEkip_(k.uye), pasif: !k.uye.aktif });
+
+function katilimKisi_(d, u) {
+  const kod = metinAl_(d, 'kod', 'Kişi', { zorunlu: true, enCok: 64 });
+  const k = katilimKapsami_(u).find((x) => x.kod === kod);
+  if (!k) throw new ApiHata_('NOT_FOUND', 'Kişi bulunamadı. Listeyi yenileyip tekrar dene.');
+  return Object.assign({ kisi: kisiBilgisi_(k) }, katilimDokumu_(k.nick));
+}
+
+/** Aktif üyeler ve bu sezon kaydı olan pasif üyeler. */
+function katilimToplam_(d, u) {
+  const bugun = gunNo_(bugun_());
+  const tablo = katilimTablosu_();
+  const items = katilimKapsami_(u).map((k) => {
+    const gunler = tablo.get(k.nick) || new Map();
+    const ozet = katilimOzeti_(gunler, bugun);
+    return Object.assign(kisiBilgisi_(k), ozet, { sonGelis: ozet.sezon.gun ? gunYaz_(Math.max.apply(null, Array.from(gunler.keys()))) : '' });
+  });
+  return { items: items.filter((x) => !x.pasif || x.sezon.gun), bugun: gunYaz_(bugun) };
+}
+
+function katilimTarihi_(d, zorunlu) {
+  const s = tarihAl_(d, 'tarih', 'Tarih', { zorunlu: zorunlu });
+  const bugun = gunNo_(bugun_());
+  const gun = s ? gunNo_(s) : bugun;
+  if (gun > bugun) gecersiz_('tarih', 'İleri bir tarihe katılım girilemez.');
+  if (gun < sezonBasi_(bugun)) gecersiz_('tarih', 'Yalnızca bu sezonun günleri girilebilir (' + gunYaz_(sezonBasi_(bugun)) + ' ve sonrası).');
+  return gun;
+}
+
+/** Kapsamdaki aktif üyeler ve o günkü kayıtları; tarih verilmezse bugün. */
+function katilimGunu_(d, u) { return gunCikti_(u, katilimTarihi_(d, false)); }
+function gunCikti_(u, gun) {
+  const tablo = katilimTablosu_();
+  const bugun = gunNo_(bugun_());
+  return {
+    tarih: gunYaz_(gun), bugun: gunYaz_(bugun), sezonBasi: gunYaz_(sezonBasi_(bugun)),
+    items: katilimKapsami_(u).filter((k) => k.uye.aktif).map((k) => {
+      const x = tablo.has(k.nick) ? tablo.get(k.nick).get(gun) : null;
+      return Object.assign({ kod: k.kod, adSoyad: k.uye.adSoyad, ekip: asilEkip_(k.uye), ben: k.nick === normMetin(u.nickname), geldi: !!x },
+        x ? katilimDegeri_(x.kayit.veri) : { giris: '', cikis: '', not: '' }, { ekleyen: x ? x.kayit.veri.ekleyen : '' });
+    }),
+  };
+}
+
+function katilimSaati_(d, ad, isim, eski) {
+  if (!varMi_(d, ad)) return eski;
+  const s = metinAl_(d, ad, isim, { enCok: 20 });
+  if (s && dakika_(s) == null) gecersiz_(ad, isim + ' SS:DD biçiminde bir saat olmalı.');
+  return s;
+}
+
+/**
+ * Bir günün katılımını topluca yazar. Ya hep ya hiç: bütün kişiler doğrulanmadan tabloya dokunulmaz. Yalnızca gönderilen ve
+ * değişen kişilerin satırı yazılır; kilit altında güncel tablo okunduğu için iki kaptan farklı kişileri girerken birbirini ezmez.
+ */
+function katilimKaydet_(d, u) {
+  const gun = katilimTarihi_(d, true);
+  const l = hamDeger_(d, 'kisiler');
+  if (!Array.isArray(l) || !l.length || l.length > KATILIM_EN_COK_KISI) gecersiz_('kisiler', '1 ile ' + KATILIM_EN_COK_KISI + ' arasında kişi gönder.');
+  const kapsam = new Map(katilimKapsami_(u).filter((k) => k.uye.aktif).map((k) => [k.kod, k]));
+  const tablo = katilimTablosu_();
+  const t = tabloOku_('katilim');
+  const gorulen = new Set();
+  const ortak = { ekleyen: u.adSoyad, kayitZamani: simdi_() };
+  const eklenen = [];
+  const degisen = [];
+  let silinen = [];
+
+  l.forEach((ham, i) => {
+    const k = nesneMi_(ham) ? kapsam.get(ham.kod) : null;
+    if (!k) throw new ApiHata_('NOT_FOUND', (i + 1) + '. kişi bulunamadı. Listeyi yenileyip tekrar dene.', { detay: { sira: i } });
+    const x = tablo.has(k.nick) ? tablo.get(k.nick).get(gun) : null;
+    try {
+      if (gorulen.has(k.kod)) gecersiz_('kod', 'aynı kişi iki kez gönderildi.');
+      gorulen.add(k.kod);
+      if (typeof ham.geldi !== 'boolean') gecersiz_('geldi', 'geldi bilgisi eksik.');
+      const eski = x ? katilimDegeri_(x.kayit.veri) : { giris: '', cikis: '', not: '' };
+      const ekrandaki = hamDeger_(ham, 'gorulen'); // istemcinin üstünde çalıştığı kayıt
+      if (ekrandaki != null && !nesneMi_(ekrandaki)) gecersiz_('gorulen', 'görülen kayıt okunamadı.');
+      if (ekrandaki && ham.geldi && !x) throw new ApiHata_('CONFLICT', 'kayıt bu arada silinmiş.', { alan: 'geldi' });
+      if (!ham.geldi) {
+        if (ekrandaki && x && Object.keys(eski).some((a) => eski[a] !== String(ekrandaki[a] == null ? '' : ekrandaki[a]))) {
+          throw new ApiHata_('CONFLICT', 'kayıt bu arada değişmiş (' + katilimMetni_(eski) + '), silinmedi.', { alan: 'geldi' });
+        }
+        if (x) silinen = silinen.concat(x.kayit, x.fazla);
+        return;
+      }
+      const y = {
+        giris: katilimSaati_(ham, 'giris', 'Giriş', eski.giris), cikis: katilimSaati_(ham, 'cikis', 'Çıkış', eski.cikis),
+        not: varMi_(ham, 'not') ? metinAl_(ham, 'not', 'Not', { enCok: 200 }) : eski.not,
+      };
+      const fark = Object.keys(y).filter((a) => y[a] !== eski[a]);
+      if (x && !fark.length) return;
+      if (y.giris !== eski.giris || y.cikis !== eski.cikis) {
+        // Gönderilmeyen saat başkasının girdiği olabilir; ikili bozuluyorsa sessizce silinmez, kayıttaki hâl söylenir.
+        const kayitli = x ? ' Kayıtlı olan: ' + katilimMetni_(eski) + '.' : '';
+        if (y.cikis && !y.giris) gecersiz_('giris', 'çıkış için giriş saati de gerekli.' + kayitli);
+        if (y.cikis && !katilimSuresi_(y.giris, y.cikis)) gecersiz_('cikis', 'süre en fazla ' + KATILIM_EN_COK_DK / 60 + ' saat olabilir. Girişten küçük çıkış ertesi gün sayılır.' + kayitli);
+      }
+      if (x) {
+        const veri = {}; // okunamayan hücre, o alan değişmedikçe olduğu gibi kalır
+        fark.forEach((a) => { veri[a] = y[a]; });
+        degisen.push({ kayit: x.kayit, veri: Object.assign(veri, ortak) });
+      } else eklenen.push(Object.assign({ nickname: k.uye.nickname, kisi: k.uye.adSoyad, ekip: asilEkip_(k.uye), tarih: gunYaz_(gun) }, y, ortak));
+    } catch (err) {
+      if (!(err instanceof ApiHata_) || !err.zarf.alan) throw err;
+      throw new ApiHata_(err.zarf.code, k.uye.adSoyad + ': ' + err.zarf.message, { alan: 'kisiler[' + i + '].' + err.zarf.alan, detay: { sira: i, kod: k.kod } });
+    }
+  });
+
+  degisen.forEach((x) => { Object.assign(x.kayit.veri, x.veri); });
+  katilimSatirlariYaz_(t, degisen.map((x) => x.kayit));
+  if (eklenen.length) {
+    const no = sonrakiNo_(t, 'V-');
+    tabloEkle_(t, eklenen.map((x, i) => Object.assign({ id: noYaz_('V-', no + i) }, x)));
+  }
+  if (silinen.length) {
+    tabloSil_(t, silinen);
+    t.kayitlar = t.kayitlar.filter((k) => silinen.indexOf(k) < 0);
+  }
+  return gunCikti_(u, gun);
+}
+
+/** Giriş … Kayıt zamanı sütunlarını, bitişik satırları tek çağrıda yazar. */
+function katilimSatirlariYaz_(t, kayitlar) {
+  const alanlar = t.tanim.alanlar.slice(t.tanim.alanlar.indexOf('giris'));
+  const l = kayitlar.slice().sort((a, b) => a.satir - b.satir);
+  for (let i = 0; i < l.length;) {
+    let n = 1;
+    while (i + n < l.length && l[i + n].satir === l[i].satir + n) n++;
+    t.sekme.getRange(l[i].satir, t.tanim.alanlar.length - alanlar.length + 1, n, alanlar.length)
+      .setValues(l.slice(i, i + n).map((k) => alanlar.map((ad) => hucreYaz_(k.veri[ad], ad, t.tanim))));
+    i += n;
+  }
+}
+
+// ===================================================================================
 // 12. Kurulum (Apps Script düzenleyicisinden elle çalıştırılır)
 // ===================================================================================
 
@@ -1484,7 +1918,7 @@ function setup() {
           : t.ad + ' oluşturulamadı: ' + err.message);
       }
     });
-    ['uyeler', 'isler', 'bildirimler', 'finans', 'kisiler'].forEach((a) => sekmeHazirla_(a, yaz));
+    ['uyeler', 'isler', 'bildirimler', 'katilim', 'finans', 'kisiler'].forEach((a) => sekmeHazirla_(a, yaz));
 
     rapor.push('3) Script Properties');
     if (String(p.getProperty('TOKEN_SECRET') || '').length < 32) {

@@ -21,7 +21,7 @@
 .gr-yeni__metin { flex: 1; min-width: 0; }
 .gr-yeni__metin b { display: block; font-size: var(--fs-lg); font-weight: 800; }
 .gr-yeni__metin span { display: block; color: var(--sand); font-size: var(--fs-sm); }
-.gr-yeni > .ikon { color: var(--orange); }
+.gr-yeni > .ikon { color: var(--orange-ink); }
 .gr-linkler { grid-area: linkler; min-width: 0; }
 .gr-linkler ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: var(--r2); overflow: hidden; }
 .gr-linkler li { background: var(--bg-deep); min-width: 0; }

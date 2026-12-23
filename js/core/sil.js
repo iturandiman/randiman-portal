@@ -4,7 +4,7 @@
  */
 import { api, hataMesaji } from './api.js';
 import { onAuthChange } from './auth.js';
-import { invalidate, mutateHepsi, suzgecBagla, yenidenYayinla } from './store.js';
+import { diskeYaz, invalidate, mutateHepsi, suzgecBagla, yenidenYayinla } from './store.js';
 import { toast } from './ui.js';
 
 export const SURE = 10000;
@@ -62,14 +62,16 @@ async function gonder(anahtar, secenek) {
 }
 
 /** Kaydı gizler ve geri alma süresini başlatır. */
-export function sil(tur, id, { geriAlininca } = {}) {
+export function sil(tur, id, { ad = '', geriAlininca } = {}) {
   const t = TURLER[tur];
   const anahtar = `${tur}|${id}`;
   if (bekleyen.has(anahtar)) return;
   const b = { t, id, gidiyor: false, toastKapat: () => {}, zaman: setTimeout(() => gonder(anahtar), SURE) };
   bekleyen.set(anahtar, b);
   yenidenYayinla();
-  b.toastKapat = toast(`${t.ad} silindi`, {
+  // Art arda silmede hangisinin geri alınacağı belli olsun.
+  const kisa = ad.length > 36 ? `${ad.slice(0, 35).trim()}…` : ad;
+  b.toastKapat = toast(`${t.ad} silindi${kisa ? `: ${kisa}` : ''}`, {
     tur: 'info', sure: SURE, sayac: true,
     eylem: { metin: 'Geri al', fn: () => {
       if (b.gidiyor || !birak(anahtar)) { toast('Süre doldu, kayıt silindi.', { tur: 'warn' }); return; }
@@ -83,5 +85,11 @@ export function sil(tur, id, { geriAlininca } = {}) {
 /** Çıkıştan önce: bekleyen silmeler oturum kapanmadan tamamlanır. */
 export const silmeleriBitir = () => Promise.all([...bekleyen.keys()].map((a) => gonder(a)));
 
-addEventListener('pagehide', () => { for (const a of [...bekleyen.keys()]) gonder(a, { keepalive: true }); });
+addEventListener('pagehide', () => {
+  for (const [a, b] of [...bekleyen]) {
+    gonder(a, { keepalive: true });
+    mutateHepsi(b.t.liste, (v) => ayikla(v, b.t.alan, new Set([b.id]))); // yeniden açılışta son görülen veride çıkmasın
+  }
+  diskeYaz();
+});
 onAuthChange((user) => { if (!user) for (const a of [...bekleyen.keys()]) birak(a); });
