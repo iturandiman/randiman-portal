@@ -137,6 +137,8 @@ Girişten sonra bir kez çağrılır. İstek boş.
 - **`sponsors.create`** → `{ item }`. `firma` zorunlu 2–160 · `sektor`, `oncelik` zorunlu, `secenekler.sponsor` içinden · `baglanti` zorunlu 3–1000 · `web` URL ≤300 · `destek` ≤200 · `faaliyet`, `urun` ≤300 · `kisi`, `unvan` ≤120 · `eposta` e-posta ≤160 · `telefon` ≤40 · `kaynak` URL ≤500 · `iletisimKaynak` ≤160 · `notlar` ≤1000 · `istekId`. `durum` her zaman `İletişime Geçilmedi`. Hatalar: `VALIDATION`; `DUPLICATE` + `detay: { "sirketId": "anka-celik", "firma": "Anka Çelik A.Ş.", "eslesme": "ad" | "web" }`.
 - **`sponsors.update`** (Org+YK) → `{ item }`. `id` zorunlu; `firma`, `tarih`, `arastiran` dışındaki tüm alanlar yukarıdaki sınırlarla; bu üçü gönderilirse `FORBIDDEN`. Değişmeyen değer yeniden doğrulanmaz (eski kayıtta kural dışı değer kalabilir). `web` değişince başka satırla çakışırsa `DUPLICATE`. Hatalar: `FORBIDDEN`, `NOT_FOUND`, `VALIDATION`, `DUPLICATE`.
 
+Arayüz: `#/sponsor` (Sponsor Öner) herkese, `#/sirketler` ve `#/sirket/<id>` Org+YK'ye açıktır. `İletişime Geçilmedi` durumunda, kişisi olmayan ve Mail Bulucu ile eklenmemiş firma listede **Öneri** etiketiyle görünür; Sheet'e ayrı değer yazılmaz.
+
 ### 1.8 Görevler
 
 `item`:
@@ -144,15 +146,15 @@ Girişten sonra bir kez çağrılır. İstek boş.
 { "id": "G-0012", "ekip": "Şasi ve Kompozit", "gorev": "Ön kule bağlantı braketi", "aciklama": "3 mm S355",
   "sorumlular": ["Aylin Taşkın", "Kerem Ulusoy"], "atayan": "Kerem Ulusoy", "sonTarih": "26.12.2026",
   "durum": "Yapılıyor", "bitisTarihi": "", "oncelik": "Yüksek", "not": "", "puanlama": null,
-  "denetleyen": "", "geriBildirim": "", "sonGuncelleme": "22.12.2026 18:04" }
+  "denetleyen": "", "geriBildirim": "", "sonGuncelleme": "22.12.2026 18:04", "baslangic": "20.12.2026" }
 ```
-`puanlama`: `0`–`5` tam sayı ya da `null`. `sonTarih` boş olabilir (`Tarih yok`).
+`baslangic` boş gönderilirse oluşturma günüdür (son tarih geçmişteyse son tarih); son tarihten sonra olamaz. Eski kayıtlarda boş olabilir. `puanlama`: `0`–`5` tam sayı ya da `null`. `sonTarih` boş olabilir (`Tarih yok`).
 
 - **`tasks.list`** → `{ items, "bugun": "23.12.2026" }`. Yalnızca `kullanici.ekipler` içindeki görevler. İptaller de döner; gizlemek görünümün işidir.
 - **`tasks.create`** → `{ item, "bildirim": "kisi" | "ekip" | "kapali" | "hata" }`. `ekip` zorunlu, oluşturma kapsamında · `gorev` zorunlu 3–200 · `aciklama` ≤2000 · `sorumlular` dizi, ≤20 öğe, her biri 2–80 ve virgülsüz, yinelenen atılır · `sonTarih` geçerli tarih ya da `""` · `durum` (varsayılan `Beklemede`) · `oncelik` (varsayılan `Orta`) · `not` ≤1000 · `denetleyen` ≤120 · `istekId`. Push hatası kaydı engellemez, `bildirim: "hata"` döner. Hatalar: `FORBIDDEN`, `VALIDATION`.
 - **`tasks.update`** → `{ item }`. `id` zorunlu.
   - Üye alanları: `durum`, `not`, `bitisTarihi`.
-  - Tam yetki alanları: ek olarak `ekip`, `gorev`, `aciklama`, `sorumlular`, `sonTarih`, `oncelik`, `puanlama`, `denetleyen`, `geriBildirim` (≤1000). Yeni `ekip` de oluşturma kapsamında olmalıdır.
+  - Tam yetki alanları: ek olarak `ekip`, `gorev`, `aciklama`, `sorumlular`, `baslangic`, `sonTarih`, `oncelik`, `puanlama`, `denetleyen`, `geriBildirim` (≤1000). Yeni `ekip` de oluşturma kapsamında olmalıdır.
   - Durum ve bitiş tarihi kuralı 3.3'te. Hatalar: `FORBIDDEN`, `NOT_FOUND`, `VALIDATION`.
   - Kapsam dışı var olan görev `FORBIDDEN`, olmayan görev `NOT_FOUND` döner.
 
@@ -248,7 +250,7 @@ Yukarıdaki Durum listelerinin ilk değerleri eski koddan, kalanları varsayımd
 Başlık satırı kalın ve dondurulmuş, veri sütunları `setNumberFormat('@')`; istisna `Finans.Tutar` (`#,##0.00`). `setup()` var olan sekmeyi ezmez, tekrar çalıştırılabilir ve erişemediği ya da düzenleyemediği dosyayı adıyla bildirir.
 
 - **`Uyeler`** (7): `Nickname | Sifre | Ad_Soyad | Ana_Departman | Alt_Departman | Rol | Aktif`. `Aktif`: `Evet`/`Hayır`; okurken `true, evet, e, 1, x, aktif` (büyük/küçük harf duyarsız) aktiftir, gerisi ve boş hücre pasiftir.
-- **`Isler`** (15): `ID | Ekip | Görev | Açıklama | Sorumlular | Atayan | Son_Tarih | Durum | Bitiş_Tarihi | Öncelik | Not | Puanlama | Denetleyen | Geri_Bildirim | Son_Güncelleme`. Sorumlular hücrede `, ` ile birleştirilir.
+- **`Isler`** (16): `ID | Ekip | Görev | Açıklama | Sorumlular | Atayan | Son_Tarih | Durum | Bitiş_Tarihi | Öncelik | Not | Puanlama | Denetleyen | Geri_Bildirim | Son_Güncelleme | Başlangıç_Tarihi`. Sorumlular hücrede `, ` ile birleştirilir.
 - **`Bildirimler`** (9): `ID | Tarih | Tur | Baslik | Mesaj | Hedef_Tur | Hedef | Baglanti | Olusturan`. `Hedef_Tur`: `kisi` (Hedef = nickname), `ekip` (ekip adı), `rol` (rol adı), `herkes` (Hedef boş).
 - **`Sirket_Kisileri`** (14): `ID | Sirket_ID | Sirket | Ad_Soyad | E_posta | Gorev | Kaynak | Telefon | LinkedIn | Iletisim_Durumu | Not | Ekleyen | Tarih | Son_Guncelleme`.
 - **`Finans`** (17): `ID | Tarih | Tur | Kaynak_Kasa | Hedef_Kasa | Tutar | Fis_Durumu | Kategori | Aciklama | Yapan | Fis_Linki | Ekleyen | Kayit_Zamani | Durum | Iptal_Eden | Iptal_Zamani | Iptal_Nedeni`. `Tutar` hücrede TL cinsinden sayıdır (`1250.5`); API'ye `Math.round(x * 100)` ile kuruş döner.

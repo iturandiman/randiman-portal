@@ -1,4 +1,4 @@
-/** İş Takip: Liste / Haftalık / Aylık görünümleri (docs/SOZLESME.md 1.8, 3.1-3.3). */
+/** İş Takip: Liste / Haftalık / Aylık / Çizelge görünümleri (docs/SOZLESME.md 1.8, 3.1-3.3). */
 import { el, mount } from '../../core/dom.js';
 import { bugun } from '../../core/dates.js';
 import { query, local } from '../../core/store.js';
@@ -7,6 +7,7 @@ import { bindQuery, button, chips, emptyState, kpi, kpiStrip, pageHead, searchBo
 import { TESLIM_SUZGEC, listeGorunumu } from './liste.js';
 import { haftalikGorunumu } from './haftalik.js';
 import { aylikGorunumu } from './aylik.js';
+import { cizelgeGorunumu } from './cizelge.js';
 import { openCreate, openDetail, openDurum } from './form.js';
 
 export { openCreate };
@@ -15,6 +16,7 @@ const GORUNUMLER = {
   liste: { metin: 'Liste', ikon: 'isler', ciz: listeGorunumu },
   haftalik: { metin: 'Haftalık', ikon: 'haftalik', ciz: haftalikGorunumu },
   aylik: { metin: 'Aylık', ikon: 'takvim', ciz: aylikGorunumu },
+  cizelge: { metin: 'Çizelge', ikon: 'cizelge', ciz: cizelgeGorunumu },
 };
 const gecerli = (ad) => Object.prototype.hasOwnProperty.call(GORUNUMLER, ad);
 
@@ -28,7 +30,7 @@ function kur(root, ctx) {
   const genisTakvim = matchMedia('(min-width: 1024px)'); // daha darda gün hücresine görev adı sığmaz
   const durum = {
     gorunum: '', ekip: '', teslim: '', gorevDurumu: '', oncelik: '', bana: false, ara: '', sinir: 100,
-    hafta: null, gun: null, acikHucreler: new Set(),
+    hafta: null, gun: null, cizelge: null, acikHucreler: new Set(),
   };
   durum.gorunum = gecerli(ctx.query.gorunum) ? ctx.query.gorunum : local.get('isler-gorunum', 'liste');
   if (!gecerli(durum.gorunum)) durum.gorunum = 'liste';

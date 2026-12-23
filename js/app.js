@@ -5,7 +5,7 @@ import { el, icon, mount } from './core/dom.js';
 import { pushBaslat, pushCikis } from './core/push.js';
 import { accessibleRoutes, currentRoute, navigate, oturumDegisti, startRouter } from './core/router.js';
 import { local, peek, query, subscribe } from './core/store.js';
-import { asilEkip, gorevAcabilir, isYK } from './core/teams.js';
+import { asilEkip, gorevAcabilir, isOrgYetkili, isYK } from './core/teams.js';
 import { button, bindQuery, busy, confirm, emptyState, formSheet, kaydedilmemisVar, openSheet, pencereYokken, personMark, toast } from './core/ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -108,11 +108,13 @@ function sekmeler(user) {
     null,
     isYK(user)
       ? { sekme: 'finans', ad: 'Finans', ikon: 'finans', href: '#/finans' }
+      : isOrgYetkili(user) ? { sekme: 'sirketler', ad: 'Şirketler', ikon: 'sirket', href: '#/sirketler' }
       : { sekme: 'takvim', ad: 'Takvim', ikon: 'takvim', href: '#/isler?gorunum=aylik' },
     { sekme: 'profil', ad: 'Profil', ikon: 'profil', href: '#/profil' },
   ];
 }
 function etkinSekme(r, user) {
+  if (!isYK(user) && isOrgYetkili(user)) return ['sirketler', 'sirket'].includes(r.route) ? 'sirketler' : r.sekme;
   return r.route === 'isler' && r.query.gorunum === 'aylik' && !isYK(user) ? 'takvim' : r.sekme;
 }
 const logo = (sinif) => el('a', { href: '#/genel', class: 'appbar__logolink', 'aria-label': 'Randıman, genel ekran' },
@@ -158,7 +160,7 @@ function rotaCiz(r) {
   const sekme = etkinSekme(r, user);
   const isaretle = (n, secili) => { if (secili) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); };
   document.querySelectorAll('.tab[data-sekme]').forEach((n) => isaretle(n, n.dataset.sekme === sekme));
-  document.querySelectorAll('.sidebar [data-rota]').forEach((n) => isaretle(n, n.dataset.rota === (r.route === 'sirket' ? 'mail-bulucu' : r.route)));
+  document.querySelectorAll('.sidebar [data-rota]').forEach((n) => isaretle(n, n.dataset.rota === (r.route === 'sirket' ? 'sirketler' : r.route)));
   zilCiz();
 }
 

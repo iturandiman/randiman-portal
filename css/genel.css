@@ -201,3 +201,8 @@ button.gn-satir--acil:hover {
 
   .gn-ek__cift { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Şirketler */
+.sr-cipler { margin-bottom: var(--s3); }
+.sr-daha { margin-top: var(--s3); }
+@media (min-width: 768px) { .sr-suzgec > select { max-width: 320px; } }

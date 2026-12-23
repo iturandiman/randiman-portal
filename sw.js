@@ -1,5 +1,5 @@
 /* Uygulama kabuğu önbelleği. HER YAYINDA SURUM'u artır; artmazsa kurulu cihazlar eski dosyalarda kalır. */
-const SURUM = '1.0.1';
+const SURUM = '1.1.0';
 const ONBELLEK = `rp-kabuk-${SURUM}`;
 
 const KABUK = [
@@ -11,7 +11,7 @@ const KABUK = [
   'js/core/teams.js', 'js/core/store.js', 'js/core/push.js',
   'js/modules/giris.js', 'js/modules/yeni-uye.js', 'js/modules/profil.js', 'js/modules/genel.js', 'js/modules/fikir.js',
   'js/modules/atolye.js', 'js/modules/deniz-widget.js', 'js/modules/sponsor.js', 'js/modules/departman.js',
-  'js/modules/isler/index.js', 'js/modules/isler/liste.js', 'js/modules/isler/haftalik.js', 'js/modules/isler/aylik.js', 'js/modules/isler/form.js',
+  'js/modules/isler/index.js', 'js/modules/isler/liste.js', 'js/modules/isler/haftalik.js', 'js/modules/isler/aylik.js', 'js/modules/isler/cizelge.js', 'js/modules/sirketler.js', 'js/modules/isler/form.js',
   'js/modules/mail-bulucu/index.js', 'js/modules/mail-bulucu/prompt.js', 'js/modules/mail-bulucu/parser.js',
   'js/modules/sirket.js', 'js/modules/finans.js',
   'assets/logo-beyaz.svg', 'assets/icon-192.png',

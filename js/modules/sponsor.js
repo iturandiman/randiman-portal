@@ -269,7 +269,7 @@ async function openDetail(ctx, item, iletisimGizli) {
 }
 
 export default {
-  title: 'Olası Sponsorlar',
+  title: 'Sponsor Öner',
   render(root, ctx) {
     const durum = { ara: '', sektor: '', durum: '', oncelik: '' };
     const suz = (alan, deger) => { durum[alan] = deger; bag.ciz(); };
@@ -300,9 +300,9 @@ export default {
 
     root.append(
       pageHead({
-        baslik: 'Olası Sponsorlar',
-        aciklama: 'Takıma uygun firma önerileri ve iletişim durumu.',
-        eylemler: [button({ metin: 'Sponsor ekle', ikon: 'arti', tur: 'ana', onClick: (e) => busy(e.currentTarget, () => openCreate(ctx)) })],
+        baslik: 'Sponsor Öner',
+        aciklama: 'Takıma uygun firmaları öner; Organizasyon iletişime geçsin.',
+        eylemler: [button({ metin: 'Firma öner', ikon: 'arti', tur: 'ana', onClick: (e) => busy(e.currentTarget, () => openCreate(ctx)) })],
       }),
       suzgecler,
       kutu,
@@ -326,7 +326,7 @@ export default {
             ikon: 'sponsor',
             baslik: 'Henüz sponsor yok',
             metin: 'İlk olası sponsor firmayı sen öner.',
-            eylem: button({ metin: 'Sponsor ekle', ikon: 'arti', tur: 'ana', onClick: (e) => busy(e.currentTarget, () => openCreate(ctx)) }),
+            eylem: button({ metin: 'Firma öner', ikon: 'arti', tur: 'ana', onClick: (e) => busy(e.currentTarget, () => openCreate(ctx)) }),
           });
         }
 

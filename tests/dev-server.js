@@ -111,7 +111,7 @@ function stubOlustur() {
       if (t.some((x) => x.length < 2 || x.length > 80 || x.includes(','))) gecersiz('sorumlular', 'Sorumlu adları 2-80 karakter olmalı ve virgül içermemeli.');
       return t;
     },
-    sonTarih: (d) => tarih(d, 'sonTarih', 'Son tarih'), durum: (d) => secim(d, 'durum', 'Durum', T.GOREV_DURUMLARI, { vars: 'Beklemede' }),
+    baslangic: (d) => tarih(d, 'baslangic', 'Başlangıç'), sonTarih: (d) => tarih(d, 'sonTarih', 'Son tarih'), durum: (d) => secim(d, 'durum', 'Durum', T.GOREV_DURUMLARI, { vars: 'Beklemede' }),
     oncelik: (d) => secim(d, 'oncelik', 'Öncelik', T.ONCELIKLER, { vars: 'Orta' }), not: (d) => metin(d, 'not', 'Not'), denetleyen: (d) => metin(d, 'denetleyen', 'Denetleyen', { max: 120 }),
     bitisTarihi: (d) => tarih(d, 'bitisTarihi', 'Bitiş tarihi', { ileriYok: true }), geriBildirim: (d) => metin(d, 'geriBildirim', 'Geri bildirim'),
     puanlama: (d) => { if (d.puanlama === null || d.puanlama === '') return null; const n = Number(d.puanlama); if (!Number.isInteger(n) || n < 0 || n > 5) gecersiz('puanlama', 'Puan 0 ile 5 arasında olmalı.'); return n; },
@@ -197,10 +197,10 @@ function stubOlustur() {
     'tasks.create': (d, u) => {
       const k = kullanici(u);
       if (!T.gorevAcabilir(k)) yasak('Görev açma yetkin yok.');
-      const alan = ['ekip', 'gorev', 'aciklama', 'sorumlular', 'sonTarih', 'durum', 'oncelik', 'not', 'denetleyen'];
+      const alan = ['ekip', 'gorev', 'aciklama', 'sorumlular', 'baslangic', 'sonTarih', 'durum', 'oncelik', 'not', 'denetleyen'];
       const x = hepsi(d, GA, alan);
       if (!T.gorevAcilabilirEkipler(k).includes(x.ekip)) yasak('Bu ekibe görev açma yetkin yok.');
-      const g = { id: sonraki('G', v.gorevler), ...x, atayan: u.adSoyad, bitisTarihi: x.durum === 'Tamamlandı' ? bugun() : '', puanlama: null, geriBildirim: '', sonGuncelleme: simdi() };
+      const g = { id: sonraki('G', v.gorevler), ...x, baslangic: x.baslangic || bugun(), atayan: u.adSoyad, bitisTarihi: x.durum === 'Tamamlandı' ? bugun() : '', puanlama: null, geriBildirim: '', sonGuncelleme: simdi() };
       v.gorevler.unshift(g);
       const kisiler = v.uyeler.filter((y) => y.aktif === 'Evet' && x.sorumlular.some((s) => T.normMetin(s) === T.normMetin(y.adSoyad)));
       for (const h of kisiler.length ? kisiler.map((y) => ['kisi', y.nickname]) : [['ekip', x.ekip]]) {

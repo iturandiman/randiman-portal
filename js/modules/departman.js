@@ -46,8 +46,8 @@ function aracSatirlari(user) {
     liste.push(baglantiSatiri({ baslik: 'Finans', alt: 'Kasalar, gelir, harcama ve transferler', ikon: 'finans', href: '#/finans' }));
   }
   liste.push(
+    baglantiSatiri({ baslik: 'Şirketler', alt: 'Bütün firmalar, üye önerileri ve şirket sayfaları', ikon: 'sirket', href: '#/sirketler' }),
     baglantiSatiri({ baslik: 'Mail Bulucu', alt: 'Şirket iletişim kişilerini topla ve yönet', ikon: 'mail', href: '#/mail-bulucu' }),
-    baglantiSatiri({ baslik: 'Sponsor takibi', alt: 'Olası sponsor durumlarını ve önceliklerini yönet', ikon: 'sponsor', href: '#/sponsor' }),
     baglantiSatiri({ baslik: 'Fikir Havuzu yönetimi', alt: 'İçerik fikirlerinin durumunu ve materyallerini düzenle', ikon: 'fikir', href: '#/fikir' }),
   );
   if (yk) {

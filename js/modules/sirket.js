@@ -87,15 +87,37 @@ function kur(root, ctx, sirketId) {
 
   async function sirketDuzenle() {
     let secenek;
-    try { secenek = { durum: await sponsorSecenek('durum'), oncelik: await sponsorSecenek('oncelik') }; } catch (err) { toast(hataMesaji(err), { tur: 'danger' }); return; }
+    try { secenek = { durum: await sponsorSecenek('durum'), oncelik: await sponsorSecenek('oncelik'), sektor: await sponsorSecenek('sektor') }; } catch (err) { toast(hataMesaji(err), { tur: 'danger' }); return; }
     if (ctx.signal.aborted) return;
-    const ilk = { durum: sirket.durum, oncelik: sirket.oncelik, notlar: sirket.notlar };
+    const ilk = Object.fromEntries(['durum', 'oncelik', 'notlar', 'sektor', 'web', 'destek', 'baglanti', 'faaliyet', 'urun', 'kisi', 'unvan', 'eposta', 'telefon', 'iletisimKaynak', 'kaynak']
+      .map((a) => [a, sirket[a] || '']));
     const sonuc = await formSheet({
-      title: 'Sponsor durumunu düzenle', subtitle: sirket.firma,
+      title: 'Firma bilgilerini düzenle', subtitle: sirket.firma, size: 'lg', submitText: 'Kaydet',
       alanlar: [
         { ad: 'durum', etiket: 'Durum', tur: 'chips', zorunlu: true, deger: ilk.durum, secenekler: secenek.durum },
         { ad: 'oncelik', etiket: 'Öncelik', tur: 'chips', zorunlu: true, deger: ilk.oncelik, secenekler: secenek.oncelik },
         { ad: 'notlar', etiket: 'Notlar', tur: 'textarea', enCok: 1000, deger: ilk.notlar, yerTutucu: 'Görüşme özeti, sonraki adım' },
+        [
+          { ad: 'sektor', etiket: 'Sektör', tur: 'select', zorunlu: true, deger: ilk.sektor, secenekler: secenek.sektor },
+          { ad: 'web', etiket: 'Web sitesi', tur: 'url', enCok: 300, deger: ilk.web, yerTutucu: 'https://...' },
+        ],
+        // Sheet'e elle girilmiş satırda boş olabilir; o zaman diğer alanların kaydını engellemesin.
+        { ad: 'baglanti', etiket: 'Randıman ile bağlantı', tur: 'textarea', zorunlu: !!ilk.baglanti, enAz: 3, enCok: 1000, deger: ilk.baglanti },
+        { ad: 'destek', etiket: 'Destek türü', enCok: 200, deger: ilk.destek, yerTutucu: 'Ayni, nakdi, malzeme...' },
+        [
+          { ad: 'faaliyet', etiket: 'Faaliyet alanı', enCok: 300, deger: ilk.faaliyet },
+          { ad: 'urun', etiket: 'Ürün / hizmet', enCok: 300, deger: ilk.urun },
+        ],
+        [
+          { ad: 'kisi', etiket: 'İlgili kişi', enCok: 120, deger: ilk.kisi },
+          { ad: 'unvan', etiket: 'Unvan', enCok: 120, deger: ilk.unvan },
+        ],
+        [
+          { ad: 'eposta', etiket: 'E-posta', tur: 'email', enCok: 160, deger: ilk.eposta },
+          { ad: 'telefon', etiket: 'Telefon', tur: 'tel', enCok: 40, deger: ilk.telefon },
+        ],
+        { ad: 'iletisimKaynak', etiket: 'İletişim kaynağı', enCok: 160, deger: ilk.iletisimKaynak },
+        { ad: 'kaynak', etiket: 'Kaynak linki', tur: 'url', enCok: 500, deger: ilk.kaynak, yerTutucu: 'https://...' },
       ],
       submit: async (d) => {
         const govde = Object.fromEntries(Object.entries(d).filter(([a, v]) => v !== ilk[a]));
@@ -372,7 +394,7 @@ export default {
     const sirketId = ctx.params.id;
     const bulunamadi = () => mount(root, pageHead({ baslik: 'Şirket' }), emptyState({
       ikon: 'sirket', baslik: 'Şirket bulunamadı', metin: 'Bağlantı eski olabilir ya da firma listeden silinmiş. Şirketi listeden seçerek sayfasını açabilirsin.',
-      eylem: button({ metin: 'Şirket listesini aç', ikon: 'mail', tur: 'ana', href: '#/mail-bulucu' }),
+      eylem: button({ metin: 'Şirket listesini aç', ikon: 'sirket', tur: 'ana', href: '#/sirketler' }),
     }));
     async function yukle() {
       mount(root, pageHead({ baslik: 'Şirket' }), skeleton('kpi', 2), el('div', { class: 'sk-bekle' }, skeleton('liste', 4)));

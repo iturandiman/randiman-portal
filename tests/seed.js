@@ -51,7 +51,7 @@ function olustur() {
   let gn = 0;
   const gorev = (ekip, ad, son, durum, ek = {}) => ({
     id: no('G', ++gn), ekip, gorev: ad, aciklama: '', sorumlular: [], atayan: 'Cem Alkan', sonTarih: son === null ? '' : D.format(son),
-    durum, bitisTarihi: '', oncelik: 'Orta', not: '', puanlama: null, denetleyen: '', geriBildirim: '', sonGuncelleme: `${g(-2)} 18:04`, ...ek,
+    durum, bitisTarihi: '', oncelik: 'Orta', not: '', puanlama: null, denetleyen: '', geriBildirim: '', sonGuncelleme: `${g(-2)} 18:04`, baslangic: son === null ? g(-4) : D.format(son - 3 - (gn * 5) % 13), ...ek,
   });
   const [SASI, TASIT, GUC, ELK, ORG, YK, TUM] = T.EKIP_ADLARI;
   const gorevler = [
@@ -148,7 +148,7 @@ const BASLIKLAR = {
   'Firma Listesi': ['Firma', 'Sektör', 'Web', 'Faaliyet', 'Ürün', 'Bağlantı', 'Destek', 'Kişi', 'Unvan', 'E-posta', 'Telefon', 'Kaynak', 'İletişim Kaynağı', 'Tarih', 'Araştıran', 'Durum', 'Öncelik', 'Notlar'],
   Sirket_Kisileri: ['ID', 'Sirket_ID', 'Sirket', 'Ad_Soyad', 'E_posta', 'Gorev', 'Kaynak', 'Telefon', 'LinkedIn', 'Iletisim_Durumu', 'Not', 'Ekleyen', 'Tarih', 'Son_Guncelleme'],
   Uyeler: ['Nickname', 'Sifre', 'Ad_Soyad', 'Ana_Departman', 'Alt_Departman', 'Rol', 'Aktif'],
-  Isler: ['ID', 'Ekip', 'Görev', 'Açıklama', 'Sorumlular', 'Atayan', 'Son_Tarih', 'Durum', 'Bitiş_Tarihi', 'Öncelik', 'Not', 'Puanlama', 'Denetleyen', 'Geri_Bildirim', 'Son_Güncelleme'],
+  Isler: ['ID', 'Ekip', 'Görev', 'Açıklama', 'Sorumlular', 'Atayan', 'Son_Tarih', 'Durum', 'Bitiş_Tarihi', 'Öncelik', 'Not', 'Puanlama', 'Denetleyen', 'Geri_Bildirim', 'Son_Güncelleme', 'Başlangıç_Tarihi'],
   Bildirimler: ['ID', 'Tarih', 'Tur', 'Baslik', 'Mesaj', 'Hedef_Tur', 'Hedef', 'Baglanti', 'Olusturan'],
   Finans: ['ID', 'Tarih', 'Tur', 'Kaynak_Kasa', 'Hedef_Kasa', 'Tutar', 'Fis_Durumu', 'Kategori', 'Aciklama', 'Yapan', 'Fis_Linki', 'Ekleyen', 'Kayit_Zamani', 'Durum', 'Iptal_Eden', 'Iptal_Zamani', 'Iptal_Nedeni'],
 };
@@ -161,7 +161,7 @@ function tablolar(v = olustur()) {
     'Firma Listesi': ters(v.sponsorlar, (x) => SPONSOR_ALANLARI.map((a) => x[a])),
     Sirket_Kisileri: ters(v.kisiler, (x) => [x.id, x.sirketId, x.sirket, x.adSoyad, x.eposta, x.gorev, x.kaynak, x.telefon, x.linkedin, x.durum, x.not, x.ekleyen, x.tarih, x.sonGuncelleme]),
     Uyeler: v.uyeler.map((x) => [x.nickname, x.sifre, x.adSoyad, x.anaDepartman, x.altDepartman, x.rol, x.aktif]),
-    Isler: ters(v.gorevler, (x) => [x.id, x.ekip, x.gorev, x.aciklama, x.sorumlular.join(', '), x.atayan, x.sonTarih, x.durum, x.bitisTarihi, x.oncelik, x.not, x.puanlama == null ? '' : String(x.puanlama), x.denetleyen, x.geriBildirim, x.sonGuncelleme]),
+    Isler: ters(v.gorevler, (x) => [x.id, x.ekip, x.gorev, x.aciklama, x.sorumlular.join(', '), x.atayan, x.sonTarih, x.durum, x.bitisTarihi, x.oncelik, x.not, x.puanlama == null ? '' : String(x.puanlama), x.denetleyen, x.geriBildirim, x.sonGuncelleme, x.baslangic]),
     Bildirimler: ters(v.bildirimler, (x) => [x.id, x.tarih, x.tur, x.baslik, x.mesaj, x.hedefTur, x.hedef, x.baglanti, x.olusturan]),
     Finans: ters(v.hareketler, (x) => [x.id, x.tarih, x.tur, x.kaynakKasa, x.hedefKasa, x.tutar / 100, x.fisDurumu, x.kategori, x.aciklama, x.yapan, x.fisLinki, x.ekleyen, x.kayitZamani, x.durum, x.iptalEden, x.iptalZamani, x.iptalNedeni]),
   };

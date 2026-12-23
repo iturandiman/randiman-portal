@@ -100,11 +100,11 @@ const SEKMELER = {
     acilir: { anaDepartman: DEPARTMANLAR, altDepartman: MEKANIK_EKIPLER, rol: ROLLER, aktif: ['Evet', 'Hayır'] },
   },
   isler: {
-    dosya: 'portal', ad: 'Isler', tarih: ['sonTarih', 'bitisTarihi'], zaman: ['sonGuncelleme'], ham: ['puanlama'],
+    dosya: 'portal', ad: 'Isler', tarih: ['sonTarih', 'bitisTarihi', 'baslangic'], zaman: ['sonGuncelleme'], ham: ['puanlama'],
     alanlar: ['id', 'ekip', 'gorev', 'aciklama', 'sorumlular', 'atayan', 'sonTarih', 'durum', 'bitisTarihi', 'oncelik', 'not', 'puanlama',
-      'denetleyen', 'geriBildirim', 'sonGuncelleme'],
+      'denetleyen', 'geriBildirim', 'sonGuncelleme', 'baslangic'],
     basliklar: ['ID', 'Ekip', 'Görev', 'Açıklama', 'Sorumlular', 'Atayan', 'Son_Tarih', 'Durum', 'Bitiş_Tarihi', 'Öncelik', 'Not', 'Puanlama',
-      'Denetleyen', 'Geri_Bildirim', 'Son_Güncelleme'],
+      'Denetleyen', 'Geri_Bildirim', 'Son_Güncelleme', 'Başlangıç_Tarihi'],
   },
   bildirimler: {
     dosya: 'portal', ad: 'Bildirimler', zaman: ['tarih'],
@@ -1073,6 +1073,7 @@ const GOREV_ALANLARI = {
   gorev: (d) => metinAl_(d, 'gorev', 'Görev', { zorunlu: true, enAz: 3, enCok: 200 }),
   aciklama: (d) => metinAl_(d, 'aciklama', 'Açıklama', { enCok: 2000, cokSatir: true }),
   sorumlular: sorumlularAl_,
+  baslangic: (d) => tarihAl_(d, 'baslangic', 'Başlangıç'),
   sonTarih: (d) => tarihAl_(d, 'sonTarih', 'Son tarih'),
   durum: (d) => secimAl_(d, 'durum', 'Durum', GOREV_DURUMLARI),
   oncelik: (d) => secimAl_(d, 'oncelik', 'Öncelik', ONCELIKLER),
@@ -1104,7 +1105,9 @@ function gorevEkle_(d, u) {
   const ekip = GOREV_ALANLARI.ekip(d);
   if (gorevKapsami_(u).indexOf(ekip) < 0) throw new ApiHata_('FORBIDDEN', 'Bu ekibe görev açma yetkin yok.');
   const x = { ekip: ekip };
-  ['gorev', 'aciklama', 'sorumlular', 'sonTarih', 'not', 'denetleyen'].forEach((a) => { x[a] = GOREV_ALANLARI[a](d); });
+  ['gorev', 'aciklama', 'sorumlular', 'baslangic', 'sonTarih', 'not', 'denetleyen'].forEach((a) => { x[a] = GOREV_ALANLARI[a](d); });
+  if (!x.baslangic) x.baslangic = x.sonTarih && gunNo_(x.sonTarih) < gunNo_(bugun_()) ? x.sonTarih : bugun_();
+  tarihSirasi_(x);
   x.durum = secimAl_(d, 'durum', 'Durum', GOREV_DURUMLARI, { varsayilan: 'Beklemede' });
   x.oncelik = secimAl_(d, 'oncelik', 'Öncelik', ONCELIKLER, { varsayilan: 'Orta' });
 
@@ -1127,6 +1130,10 @@ function gorevEkle_(d, u) {
   return { item: gorevCikti_(k), bildirim: pushAyari_() ? (hedef.kisiler.length ? 'kisi' : 'ekip') : 'kapali' };
 }
 
+function tarihSirasi_(x) {
+  if (x.baslangic && x.sonTarih && gunNo_(x.baslangic) > gunNo_(x.sonTarih)) gecersiz_('baslangic', 'Başlangıç son tarihten sonra olamaz.');
+}
+
 function gorevGuncelle_(d, u) {
   const id = idAl_(d);
   const t = tabloOku_('isler');
@@ -1141,6 +1148,8 @@ function gorevGuncelle_(d, u) {
   const eski = Object.assign({}, k.veri, { durum: k.veri.durum || 'Beklemede', ekip: ekip });
   const y = gonderileniAl_(d, GOREV_ALANLARI, eski);
   if (y.ekip && kapsam.indexOf(y.ekip) < 0) throw new ApiHata_('FORBIDDEN', 'Görevi bu ekibe taşıma yetkin yok.');
+
+  if (y.baslangic !== undefined || y.sonTarih !== undefined) tarihSirasi_(Object.assign({}, eski, y));
 
   const durum = y.durum || eski.durum;
   if (durum !== 'Tamamlandı') {
@@ -1468,6 +1477,13 @@ function sekmeHazirla_(anahtar, yaz) {
     const n = t.basliklar.length;
     if (sekme && sekme.getLastRow() > 0) {
       const eski = sekme.getMaxColumns() >= n ? sekme.getRange(1, 1, 1, n).getValues()[0].map(String) : [];
+      // Yeni sürümle sona eklenen sütunların yalnızca boş başlıkları tamamlanır; dolu hücreye dokunulmaz.
+      let ilkBos = eski.length;
+      while (ilkBos > 0 && !eski[ilkBos - 1]) ilkBos--;
+      if (ilkBos > 0 && ilkBos < n && t.basliklar.slice(0, ilkBos).every((b, i) => eski[i] === b)) {
+        sekme.getRange(1, ilkBos + 1, 1, n - ilkBos).setValues([t.basliklar.slice(ilkBos)]).setFontWeight('bold');
+        for (let i = ilkBos; i < n; i++) eski[i] = t.basliklar[i];
+      }
       const farkli = t.basliklar.filter((b, i) => eski[i] !== b);
       yaz(!farkli.length, ad + (farkli.length ? ': başlık satırı beklenenden farklı (' + farkli.join(', ') + '). Otomatik düzeltilmedi.' : ' zaten var, dokunulmadı.'));
       if (!farkli.length && t.acilir) acilirListeKur_(sekme, t);

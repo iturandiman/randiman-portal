@@ -229,6 +229,7 @@ Eski dosya: `Randiman_Gorev_Takibi.xlsm`, `Görevler` sayfası (başlıklar 7. s
 | M `Denetleyen` | `Denetleyen kişi` | |
 | N `Geri_Bildirim` | `Geri bildirim` | |
 | O `Son_Güncelleme` | yok | Boş bırak |
+| P `Başlangıç_Tarihi` | yok | `20.12.2026` biçiminde; boşsa Çizelge yalnızca son tarihi nokta olarak gösterir |
 
 1. Sütunları tek tek kopyala, **Ctrl+Shift+V** (yalnızca değerleri yapıştır) ile yapıştır. Böylece sütunların metin biçimi bozulmaz.
 2. `Teslim takibi`, `Hafta başı`, `Sıra anahtarı` ve `Plan metni` sütunlarını taşıma; portal bunları kendisi hesaplar.

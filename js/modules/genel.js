@@ -61,7 +61,7 @@ function araclarBolumu() {
   const satirlar = [
     aracSatiri({ baslik: 'Fikir Havuzu', alt: 'İçerik önerileri ve paylaşım takibi', ikon: 'fikir', href: '#/fikir' }),
     aracSatiri({ baslik: 'Atölye İhtiyaç', alt: 'Eksik malzeme ve ekipman talepleri', ikon: 'anahtar', href: '#/atolye' }),
-    aracSatiri({ baslik: 'Olası Sponsorlar', alt: 'Sponsor firma önerileri ve durumları', ikon: 'sponsor', href: '#/sponsor' }),
+    aracSatiri({ baslik: 'Sponsor Öner', alt: 'Firma öner, önerilerin durumunu gör', ikon: 'sponsor', href: '#/sponsor' }),
     driveUrl && aracSatiri({ baslik: 'Genel Drive', alt: 'Ortak belgeler ve takım klasörü', ikon: 'klasor', href: driveUrl, dis: true }),
   ].filter(Boolean);
   return section({ baslik: 'Araçlar' }, el('div', { class: 'liste' }, satirlar));

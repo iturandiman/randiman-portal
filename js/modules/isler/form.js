@@ -139,6 +139,9 @@ export async function openCreate(ctx, baslangic = {}) {
   }
   const ekip = ekipler.includes(baslangic.ekip) ? baslangic.ekip : ekipler.length === 1 ? ekipler[0] : '';
   const secici = sorumluSecici({ ilk: baslangic.sorumlular, kisiler: kisiOnerileri(ctx), ekip });
+  const bugunMetni = format(bugun());
+  // Geçmiş bir güne açılan görevde başlangıç son tarihi aşmasın.
+  const ilkGun = baslangic.sonTarih && parse(baslangic.sonTarih) < bugun() ? baslangic.sonTarih : bugunMetni;
   let istekId = '';
   let sonGovde = '';
 
@@ -152,13 +155,14 @@ export async function openCreate(ctx, baslangic = {}) {
       { ad: 'aciklama', etiket: 'Açıklama', tur: 'textarea', enCok: 2000, deger: baslangic.aciklama },
       secici.el,
       [
+        { ad: 'baslangic', etiket: 'Başlangıç', tur: 'date', deger: baslangic.baslangic || ilkGun, dogrula: (v, hepsi) => (v && hepsi.sonTarih && parse(v) > parse(hepsi.sonTarih) ? 'Başlangıç son tarihten sonra olamaz.' : '') },
         { ad: 'sonTarih', etiket: 'Son tarih', tur: 'date', deger: baslangic.sonTarih },
-        { ad: 'oncelik', etiket: 'Öncelik', tur: 'select', zorunlu: true, deger: 'Orta', secenekler: ONCELIKLER },
       ],
       [
+        { ad: 'oncelik', etiket: 'Öncelik', tur: 'select', zorunlu: true, deger: 'Orta', secenekler: ONCELIKLER },
         { ad: 'durum', etiket: 'Durum', tur: 'select', zorunlu: true, deger: 'Beklemede', secenekler: GOREV_DURUMLARI.slice(0, 3) },
-        { ad: 'denetleyen', etiket: 'Denetleyen', enCok: 120 },
       ],
+      { ad: 'denetleyen', etiket: 'Denetleyen', enCok: 120 },
       { ad: 'not', etiket: 'Not', tur: 'textarea', enCok: 1000 },
     ],
     submit: async (degerler) => {
@@ -193,6 +197,7 @@ function bilgiler(g, tam) {
   return infoList([
     !tam && { etiket: 'Açıklama', deger: g.aciklama, tam: true },
     !tam && { etiket: 'Sorumlular', deger: (g.sorumlular || []).join(', '), tam: true },
+    !tam && { etiket: 'Başlangıç', deger: g.baslangic },
     !tam && { etiket: 'Son tarih', deger: g.sonTarih },
     { etiket: 'Atayan', deger: g.atayan },
     !tam && { etiket: 'Puanlama', deger: puan },
@@ -213,7 +218,7 @@ export async function openDetail(ctx, g) {
   const bugunMetni = format(bugun());
   const ilk = {
     durum: g.durum, not: g.not || '', bitisTarihi: tarihDuzelt(g.bitisTarihi),
-    ekip: g.ekip, gorev: g.gorev, aciklama: g.aciklama || '', sonTarih: tarihDuzelt(g.sonTarih), oncelik: g.oncelik,
+    ekip: g.ekip, gorev: g.gorev, aciklama: g.aciklama || '', sonTarih: tarihDuzelt(g.sonTarih), baslangic: tarihDuzelt(g.baslangic), oncelik: g.oncelik,
     puanlama: g.puanlama == null ? '' : String(g.puanlama), denetleyen: g.denetleyen || '', geriBildirim: g.geriBildirim || '',
   };
   const secici = tam ? sorumluSecici({ ilk: g.sorumlular || [], kisiler: kisiOnerileri(ctx), ekip: g.ekip }) : null;
@@ -238,9 +243,10 @@ export async function openDetail(ctx, g) {
       { ad: 'oncelik', etiket: 'Öncelik', tur: 'select', zorunlu: true, deger: g.oncelik, secenekler: ONCELIKLER },
     ],
     [
+      { ad: 'baslangic', etiket: 'Başlangıç', tur: 'date', deger: ilk.baslangic, dogrula: (v, hepsi) => (v && hepsi.sonTarih && parse(v) > parse(hepsi.sonTarih) ? 'Başlangıç son tarihten sonra olamaz.' : '') },
       { ad: 'sonTarih', etiket: 'Son tarih', tur: 'date', deger: ilk.sonTarih },
-      { ad: 'puanlama', etiket: 'Puanlama', tur: 'select', deger: ilk.puanlama, secenekler: PUANLAR, yerTutucu: 'Puanlanmadı' },
     ],
+    { ad: 'puanlama', etiket: 'Puanlama', tur: 'select', deger: ilk.puanlama, secenekler: PUANLAR, yerTutucu: 'Puanlanmadı' },
     { ad: 'denetleyen', etiket: 'Denetleyen', enCok: 120, deger: ilk.denetleyen },
     { ad: 'geriBildirim', etiket: 'Geri bildirim', tur: 'textarea', enCok: 1000, deger: ilk.geriBildirim },
     not,

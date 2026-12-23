@@ -108,6 +108,7 @@ const CIZGI = {
   anahtar: 'M20.5 6.5l-4 4-3-3 4-4a5.5 5.5 0 00-7 7L3.5 17.5l3 3 7-7a5.5 5.5 0 007-7z',
   sponsor: 'M3 8l4-3 5 2 5-2 4 3-3 8-6 4-6-4zM12 7l-4 5 3 1.5 3-2 4.5 4',
   isler: 'M9 5h11M9 12h11M9 19h11M3.5 5l1 1 2-2M3.5 12l1 1 2-2M3.5 19l1 1 2-2',
+  cizelge: 'M3 6h9M7 12h11M12 18h9',
   haftalik: 'M3 5h18v14H3zM3 10h18M9 5v14M15 5v14',
   mail: 'M3 6h18v13H3zM3 7l9 7 9-7',
   sirket: 'M4 21V4h10v17M14 9h6v12M2 21h20M7.5 8h3M7.5 12h3M7.5 16h3M17 13h.01M17 17h.01',
