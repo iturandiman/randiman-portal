@@ -376,8 +376,8 @@ function apiYanit(govde) {
 
 // ================= HTTP =================
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.md': 'text/plain; charset=utf-8' };
-const YAYIN = /^(index\.html|manifest\.json|sw\.js|OneSignalSDKWorker\.js|(css|js|assets)\/[\w./-]+)$/;
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.md': 'text/plain; charset=utf-8' };
+const YAYIN = /^(index\.html|manifest\.json|sw\.js|OneSignalSDKWorker\.js|(yeni-uye|css|js|assets)\/[\w./-]+)$/;
 let hatalar = []; // { action, code, kalan }
 
 function yayinOzeti() {
@@ -454,7 +454,7 @@ const sunucu = http.createServer((req, res) => {
   if (url.pathname === '/' || url.pathname === ALT.slice(0, -1)) { res.writeHead(302, { Location: ALT }); res.end(); return; }
   if (!url.pathname.startsWith(ALT)) { gonder(res, 404, 'text/plain', '404'); return; }
   let yol;
-  try { yol = decodeURIComponent(url.pathname.slice(ALT.length)) || 'index.html'; } catch { yol = ''; }
+  try { yol = decodeURIComponent(url.pathname.slice(ALT.length)) || 'index.html'; if (yol.endsWith('/')) yol += 'index.html'; } catch { yol = ''; }
   const tam = path.join(KOK, yol);
   if (!YAYIN.test(yol) || yol.includes('..') || !tam.startsWith(KOK + path.sep)) { gonder(res, 404, 'text/plain', '404'); return; }
   fs.readFile(tam, (err, icerik) => {

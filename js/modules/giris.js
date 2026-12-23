@@ -91,7 +91,7 @@ export default {
           !bagli && notice('Portal henüz sunucuya bağlanmadı, bu yüzden giriş yapılamıyor. Yönetici js/config.js dosyasına Web App adresini eklemeli.', 'warn'),
           uyari,
           form.el),
-        el('a', { class: 'gr-yeni', href: '#/yeni-uye' },
+        el('a', { class: 'gr-yeni', href: './yeni-uye/' },
           el('span', { class: 'gr-yeni__metin' },
             el('b', null, 'Yeni Üyeyim'),
             el('span', null, 'Başlangıç adımları ve hesap alma')),

@@ -631,7 +631,7 @@ export default {
 | Sahip | Dosyalar |
 |---|---|
 | Temel (koordinatör) | `index.html`, `manifest.json`, `sw.js`, `OneSignalSDKWorker.js`, `css/{tokens,shell,components}.css`, `js/config.js`, `js/app.js`, `js/core/*`, `docs/SOZLESME.md`, `tests/*` |
-| A | `js/modules/{giris,yeni-uye,profil}.js`, `css/{giris,profil}.css` (yeni üye stilleri `giris.css` içinde) |
+| A | `js/modules/{giris,yeni-uye,profil}.js`, `css/{giris,profil}.css` (yeni üye sayfası kendi başına: `yeni-uye/index.html`) |
 | B | `js/modules/{genel,fikir,atolye,deniz-widget,sponsor,departman}.js`, `css/{genel,departman}.css` |
 | C | `js/modules/isler/{index,liste,haftalik,aylik,form}.js`, `css/isler.css` |
 | D | `js/modules/mail-bulucu/{index,prompt,parser}.js`, `js/modules/sirket.js`, `css/mail-bulucu.css` (şirket sayfası stilleri dahil) |
