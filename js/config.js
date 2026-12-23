@@ -8,7 +8,7 @@ export const CONFIG = {
   API_TIMEOUT_MS: 30000,
 
   // OneSignal App ID. Boşsa push kapalıdır ve SDK hiç yüklenmez.
-  ONESIGNAL_APP_ID: '',
+  ONESIGNAL_APP_ID: 'dade39bb-a318-465b-936b-cbe48333d7ff',
 
   // Kontrol: TR numarası ülke koduyla tam 12 hanedir (90 + 5XX XXX XX XX), "+" ve boşluk olmaz.
   WHATSAPP_PHONE: '905060641207',

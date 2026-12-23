@@ -486,7 +486,8 @@ function tabloOku_(anahtar) {
   if (ISTEK.tablo[anahtar]) return ISTEK.tablo[anahtar];
   const tanim = SEKMELER[anahtar];
   const sekme = sekmeAc_(anahtar);
-  const tz = dosyaAc_(tanim.dosya).getSpreadsheetTimeZone();
+  // İçe aktarılmış dosyalarda ayar boş (null) olabilir; Sheets o durumda hücreleri GMT ile yorumlar.
+  const tz = dosyaAc_(tanim.dosya).getSpreadsheetTimeZone() || 'GMT';
   const t = { tanim: tanim, sekme: sekme, kayitlar: [], sayac: {}, sonSatir: 1 };
   const son = sekme.getLastRow();
   const satirlar = son > 1 ? sekme.getRange(2, 1, son - 1, tanim.alanlar.length).getValues() : [];
