@@ -437,7 +437,7 @@ Transfer `toplam`, `gelir` ve `harcama`yı değiştirmez.
 
 - Alıcı, OneSignal kişi kimliğidir (`external_id` = `normMetin(nickname)`; istemci `OneSignal.login`, sunucu `include_aliases`). Çıkış yalnızca o cihazı kişiden ayırır. `user`, `dept`, `role` etiketleri de yazılır ama gönderimde kullanılmaz ve çıkışta silinmez: etiketler kişinin bütün cihazlarında ortaktır.
 - Aç/kapa (Profil): tercih cihazda, kişi bazında durur (`rp:push-kapali`, kişi özeti) ve çıkışta silinmez. Kapatmak yalnızca o cihazı susturur; her açılışta cihaz kaydı sıfırlanır (kapat, kişiyi doğrula, aç).
-- Görev oluşturulunca: `sorumlular` adları `normMetin(Ad_Soyad)` ile `Uyeler`de aranır. Eşleşen, aktif ve görevin ekibini görebilen her kişiye `kisi` bildirimi ve kişi kimliğiyle push gider. Hiç eşleşme yoksa ekibe tek `ekip` bildirimi yazılır. Kişilerin hiçbirinde push açık değilse push ekibe düşer ve yanıt `bildirim: "ekip"` olur; `Bildirimler` satırları kişiye yazılı kalır.
+- Görev oluşturulunca: `sorumlular` adları `normMetin(Ad_Soyad)` ile `Uyeler`de aranır. Eşleşen, aktif ve görevin ekibini görebilen her kişiye `kisi` bildirimi ve kişi kimliğiyle push gider. Hiç eşleşme yoksa ekibe tek `ekip` bildirimi yazılır. Kişilerin hiçbirinde push açık değilse push gitmez, ekibe düşmez; görev kişinin zilinde görünür.
 - Görev güncellenince (`tasks.update`), yalnızca `kisi` bildirimi ve kişi kimliğiyle push; ekibe hiçbir durumda düşmez:
   - Durum "Sorun Yaşandı"ya geçerse (`tur: "sorun"`): ekibin kaptanlarına ve atayana. Zil mesajında notun ilk 140 karakteri bulunur, push metnine not yazılmaz.
   - Durum "Tamamlandı"ya geçerse (`tur: "tamamlandi"`): atayana; atayan bulunamazsa kaptanlara.

@@ -201,7 +201,7 @@ const SURUM = '1.0.1';   // 1.0.0 → 1.0.1 → 1.0.2 …
 - **Android:** Portalı Chrome'da aç, giriş yap, Profil ekranından bildirimleri aç.
 - **iPhone (iOS 16.4 ve üstü):** Portalı Safari'de aç > **Paylaş** > **Ana Ekrana Ekle**. Portalı **ana ekrandaki simgeden** aç, giriş yap, Profil'den bildirimleri aç. Safari sekmesinde açıkken iPhone bildirime izin vermez.
 
-Görev atanınca bildirim adı yazılan üyelere gider. Hiçbirinde bildirim açık değilse ya da yazılan ad hiçbir üyeyle eşleşmiyorsa ekibe gider. Görev sonradan güncellenirse yeni eklenen sorumluya, sorun yaşanınca kaptana ve görevi atayana, tamamlanınca atayana bildirim gider. Bildirim metinleri gizli değildir; görev başlığına şifre, para ya da kişisel bilgi yazma.
+Görev atanınca bildirim adı yazılan üyelere gider. Bildirimi kapalı olan görevi zilde görür, ekibe gitmez. Kimse atanmamışsa ya da yazılan ad hiçbir üyeyle eşleşmiyorsa ekibe gider. Görev sonradan güncellenirse yeni eklenen sorumluya, sorun yaşanınca kaptana ve görevi atayana, tamamlanınca atayana bildirim gider. Bildirim metinleri gizli değildir; görev başlığına şifre, para ya da kişisel bilgi yazma.
 
 Alt departmanı boş bırakılmış Mekanik üyeler, üç mekanik ekibin de ekip bildirimini alır. Kişi tek ekipteyse Üyeler dosyasında alt departmanını doldur.
 

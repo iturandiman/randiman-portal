@@ -1552,16 +1552,12 @@ function pushAyari_() {
   return appId && anahtar ? { appId: appId, anahtar: anahtar, adres: ozellik_('APP_URL').replace(/\/*$/, '/') } : null;
 }
 
-/** Atanan kişilerin hiçbirinde push açık değilse aynı mesaj ekibe gider. */
+/** Görev birine atanmışsa push yalnızca ona gider; bildirimi kapalıysa ekibe düşmez, görevi zilde görür. Kimseye atanmamışsa ekibe gider. */
 function gorevPush_(b, hedef) {
   if (!pushAyari_()) return 'kapali';
-  if (hedef.kisiler.length) {
-    const s = pushGonder_([{ bildirim: b, alicilar: kisiKimlikleri_(hedef.kisiler) }])[0];
-    if (s !== 'alici-yok') return s === 'gitti' ? 'kisi' : 'hata';
-  }
-  const s = pushGonder_([{ bildirim: b, alicilar: ekipKimlikleri_(hedef.ekip) }])[0];
-  if (s === 'hata') return 'hata';
-  return hedef.kisiler.length && s === 'alici-yok' ? 'kisi' : 'ekip';
+  const kisiye = hedef.kisiler.length > 0;
+  const s = pushGonder_([{ bildirim: b, alicilar: kisiye ? kisiKimlikleri_(hedef.kisiler) : ekipKimlikleri_(hedef.ekip) }])[0];
+  return s === 'hata' ? 'hata' : kisiye ? 'kisi' : 'ekip';
 }
 
 /**
