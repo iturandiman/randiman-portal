@@ -244,13 +244,21 @@ addEventListener('online', () => {
 });
 addEventListener('offline', baglantiCiz);
 
+// Görevler ve zil, uygulama görünürken kendiliğinden tazelenir; gizliyken istek atılmaz.
+const TAZELEME_MS = 30000;
+const DONUS_MS = 5000; // uygulamalar arası hızlı gidip gelmede istek yığılmasın
 let sonTazeleme = Date.now();
+function canliTazele(ttl) {
+  if (document.visibilityState !== 'visible' || !navigator.onLine || !isLoggedIn() || !CONFIG.API_URL) return;
+  topluGetir(['tasks.list', 'notifications.list'], ttl, true);
+}
+setInterval(() => canliTazele(TAZELEME_MS / 2), TAZELEME_MS);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible' || Date.now() - sonTazeleme < 120000) return;
+  if (document.visibilityState !== 'visible') return;
+  canliTazele(DONUS_MS);
+  if (Date.now() - sonTazeleme < 120000) return;
   sonTazeleme = Date.now();
-  if (isLoggedIn() && CONFIG.API_URL) {
-    topluGetir(['bootstrap', 'tasks.list', 'notifications.list']);
-  }
+  if (isLoggedIn() && CONFIG.API_URL) topluGetir(['bootstrap'], undefined, true);
   if (swKayit) swKayit.update().catch(() => {});
 });
 

@@ -35,7 +35,8 @@ function yaz(k, value) {
   diskPlanla(k.action);
 }
 
-function getir(k, kaynak) {
+/** `sessiz`: ekranda veri varken arka plan yenilemesi başarısız olursa kullanıcı uyarılmaz. */
+function getir(k, kaynak, sessiz = false) {
   if (k.istek) return k.istek;
   const g = kusak;
   const surum = k.surum;
@@ -48,7 +49,7 @@ function getir(k, kaynak) {
     },
     (err) => {
       if (k.istek === istek) k.istek = null;
-      if (g === kusak && surum === k.surum) for (const a of [...k.aboneler]) if (a.onError) a.onError(err);
+      if (g === kusak && surum === k.surum && !(sessiz && k.var)) for (const a of [...k.aboneler]) if (a.onError) a.onError(err);
       throw err;
     },
   );
@@ -60,16 +61,16 @@ function getir(k, kaynak) {
  * Bayat ya da hiç gelmemiş listeleri TEK istekte getirir. Apps Script'in her çağrıda bir saniyeyi bulan
  * gidiş dönüşü böylece bir kez ödenir. Aynı anda bir ekran da isterse bu isteğe katılır.
  */
-export function topluGetir(actions, ttl = TTL) {
+export function topluGetir(actions, ttl = TTL, sessiz = false) {
   const l = actions.map((a) => kayitAl(a, {})).filter((k) => !k.istek && (!k.var || Date.now() - k.zaman > ttl));
   if (!l.length) return Promise.resolve();
-  if (l.length === 1) return getir(l[0]).catch(() => {});
+  if (l.length === 1) return getir(l[0], null, sessiz).catch(() => {});
   const yanit = api('toplu', { istekler: l.map((k) => ({ action: k.action })) });
   return Promise.all(l.map((k, i) => getir(k, yanit.then(({ sonuclar }) => {
     const s = sonuclar[i];
     if (s.ok) return s.data;
     throw new ApiError(s.error.code, s.error.message, s.error);
-  })).catch(() => {})));
+  }), sessiz).catch(() => {})));
 }
 
 export function query(action, data = {}, { ttl = TTL, force = false } = {}) {

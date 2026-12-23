@@ -206,3 +206,6 @@ button.gn-satir--acil:hover {
 .sr-cipler { margin-bottom: var(--s3); }
 .sr-daha { margin-top: var(--s3); }
 @media (min-width: 768px) { .sr-suzgec > select { max-width: 320px; } }
+
+/* Bildirim daveti */
+.gn-davet { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); margin-bottom: var(--s5); border-color: var(--orange); }

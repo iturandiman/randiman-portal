@@ -435,16 +435,16 @@ Transfer `toplam`, `gelir` ve `harcama`yı değiştirmez.
 
 ### 3.9 Push ve bildirim
 
-- Etiketler (istemci, `push.js`): `user` = `normMetin(nickname)`, `dept` = `asilEkip`, `role` = rol. Çıkışta silinir.
-- Görev oluşturulunca: `sorumlular` adları `normMetin(Ad_Soyad)` ile `Uyeler`de aranır. Eşleşen, aktif ve görevin ekibini görebilen her kişiye `kisi` bildirimi ve `user` etiketiyle push gider. Hiç eşleşme yoksa ekibe tek `ekip` bildirimi yazılır. Kişilerin hiçbirinde push açık değilse push ekibe düşer ve yanıt `bildirim: "ekip"` olur; `Bildirimler` satırları kişiye yazılı kalır.
-- Görev güncellenince (`tasks.update`), yalnızca `kisi` bildirimi ve `user` etiketiyle push; ekibe hiçbir durumda düşmez:
+- Alıcı, OneSignal kişi kimliğidir (`external_id` = `normMetin(nickname)`; istemci `OneSignal.login`, sunucu `include_aliases`). Çıkış yalnızca o cihazı kişiden ayırır. `user`, `dept`, `role` etiketleri de yazılır ama gönderimde kullanılmaz ve çıkışta silinmez: etiketler kişinin bütün cihazlarında ortaktır.
+- Görev oluşturulunca: `sorumlular` adları `normMetin(Ad_Soyad)` ile `Uyeler`de aranır. Eşleşen, aktif ve görevin ekibini görebilen her kişiye `kisi` bildirimi ve kişi kimliğiyle push gider. Hiç eşleşme yoksa ekibe tek `ekip` bildirimi yazılır. Kişilerin hiçbirinde push açık değilse push ekibe düşer ve yanıt `bildirim: "ekip"` olur; `Bildirimler` satırları kişiye yazılı kalır.
+- Görev güncellenince (`tasks.update`), yalnızca `kisi` bildirimi ve kişi kimliğiyle push; ekibe hiçbir durumda düşmez:
   - Durum "Sorun Yaşandı"ya geçerse (`tur: "sorun"`): ekibin kaptanlarına ve atayana. Zil mesajında notun ilk 140 karakteri bulunur, push metnine not yazılmaz.
   - Durum "Tamamlandı"ya geçerse (`tur: "tamamlandi"`): atayana; atayan bulunamazsa kaptanlara.
   - Sorumlu eklenirse (`tur: "gorev"`): yalnızca yeni eklenen, eşleşen, aktif ve ekibi görebilen kişilere.
   - Kaptan: rolü `Kaptan` olan ve oluşturma kapsamı ekibi içeren aktif üye. `Tüm Takım` ve `Yönetim Kurulu`nda kaptan yoksa rolü `YK` olanlar. Atayan, adı tek bir üyeyle eşleşen, aktif ve ekibi görebilen kişidir.
   - İşlemi yapan bildirim almaz. Kişi bir güncellemeden en çok bir bildirim alır (sıra yukarıdaki gibi). Aynı görev, `tur` ve kişi için aynı gün ikinci kayıt ve push üretilmez; `sorun` yalnızca aynı notla 30 dakika içinde yinelenirse susar.
-- Ekip push filtresi: mekanik ekipler → `dept = ekip` OR `dept = "Mekanik"`; `Yönetim Kurulu` → `dept = "Yönetim Kurulu"` OR `role = "YK"`; `Tüm Takım` → `user` etiketi olan herkes; diğerleri → `dept = ekip`.
-- Etiketleri istemci yazdığı için push gizli kanal değildir: finans verisi, kişi e-postası ve şifre asla push ya da `Bildirimler` içeriğine girmez.
+- Ekip push'u, o an aktif olan ekip üyelerine kişi kişi gider (mekanik ekiplerde `Mekanik` kaptanı, `Yönetim Kurulu`nda rolü `YK` olanlar da; `Tüm Takım`da herkes).
+- Kişi kimliğini istemci yazdığı için push gizli kanal değildir: finans verisi, kişi e-postası ve şifre asla push ya da `Bildirimler` içeriğine girmez.
 - `gunlukHatirlatma()` (her gün 09:00 tetikleyicisi): durumu `Tamamlandı`/`İptal` olmayan görevlerde `fark` 3, 1, 0 ve −1 iken `hatirlatma` üretir. Aynı gün ikinci çalışma yeni kayıt açmaz.
 - `ONESIGNAL_*` boşsa push atlanır, `Bildirimler` satırı yine yazılır, `bildirim: "kapali"` döner.
 

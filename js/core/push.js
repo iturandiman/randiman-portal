@@ -65,6 +65,8 @@ const etiketle = (OneSignal, user) => sirala(async () => {
   if (sonUser !== user) return;
   await OneSignal.User.addTags({ user: normMetin(user.nickname), dept: asilEkip(user), role: user.rol });
   if (sonUser === user) local.remove('push-temizle');
+  // İzin var ama cihaz kaydı kapalıysa (ör. aynı adresteki eski siteden kalmışsa) yeniden açılır; pencere çıkmaz.
+  if (sonUser === user && Notification.permission === 'granted' && !OneSignal.User.PushSubscription.optedIn) await OneSignal.User.PushSubscription.optIn();
 });
 
 /** Girişten sonra çağrılır; izin istemez, yalnızca kullanıcıyı eşler. */
@@ -95,7 +97,7 @@ export async function pushCikis() {
     const OneSignal = await sdkYukle();
     await sirala(async () => {
       if (sonUser) return; // yeni kullanıcı girdi; eşleme ona geçti
-      await OneSignal.User.removeTags(['user', 'dept', 'role']);
+      // Etiket silinmez: etiketler kişiye aittir, aynı kişinin öbür cihazları da susardı. Çıkış yalnızca bu cihazı ayırır.
       await OneSignal.logout();
       local.remove('push-temizle');
     });

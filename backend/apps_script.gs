@@ -1278,7 +1278,7 @@ function gorevGuncelle_(d, u) {
   tabloGuncelle_(t, k, y);
   if (olaylar.length) {
     bildirimYaz_(olaylar.reduce((l, o) => l.concat(o.kisiler.map((x) => Object.assign({}, o.bildirim, { hedefTur: 'kisi', hedef: x.nickname }))), []));
-    ISTEK.sonra = () => { pushGonder_(olaylar.map((o) => ({ bildirim: Object.assign({}, o.bildirim, { mesaj: o.pushMesaji }), filtre: kisiFiltresi_(o.kisiler) }))); };
+    ISTEK.sonra = () => { pushGonder_(olaylar.map((o) => ({ bildirim: Object.assign({}, o.bildirim, { mesaj: o.pushMesaji }), alicilar: kisiKimlikleri_(o.kisiler) }))); };
   }
   return { item: gorevCikti_(k) };
 }
@@ -1529,14 +1529,13 @@ function gorevOlaylari_(eski, k, u) {
   })).filter((o) => o.kisiler.length);
 }
 
-const etiket_ = (ad, deger) => ({ field: 'tag', key: ad, relation: '=', value: deger });
-const veya_ = (l) => l.reduce((s, f, i) => s.concat(i ? [{ operator: 'OR' }, f] : [f]), []);
-const kisiFiltresi_ = (kisiler) => veya_(kisiler.map((x) => etiket_('user', normMetin(x.nickname))));
+/** Alıcılar OneSignal kişi kimliğiyle (`external_id`) seçilir. Etiketler kişinin bütün cihazlarında ortaktır; biri silinince hepsi susardı. */
+const kisiKimlikleri_ = (kisiler) => Array.from(new Set(kisiler.map((x) => normMetin(x.nickname)).filter(Boolean)));
 /**
  * Ekip bildirimi, o an aktif olan üyelere tek tek gider; pasif yapılan üyenin telefonu hemen susar.
- * Boş dizi "alıcı yok" demektir ve gönderilmez (filtresiz istek herkese giderdi).
+ * Boş dizi "alıcı yok" demektir ve gönderilmez (alıcısız istek hata verir).
  */
-function ekipFiltresi_(ekip) {
+function ekipKimlikleri_(ekip) {
   const l = uyeler_().filter((x) => {
     if (!x.aktif) return false;
     const e = asilEkip_(x);
@@ -1544,8 +1543,7 @@ function ekipFiltresi_(ekip) {
     if (ekip === YONETIM) return e === YONETIM || x.rol === 'YK';
     return e === ekip || (e === 'Mekanik' && MEKANIK_EKIPLER.indexOf(ekip) >= 0);
   });
-  // OneSignal bir istekte 200 süzgeç kabul eder: kişi başına bir etiket ve bir OR.
-  return kisiFiltresi_(l.slice(0, 100));
+  return kisiKimlikleri_(l);
 }
 
 function pushAyari_() {
@@ -1558,10 +1556,10 @@ function pushAyari_() {
 function gorevPush_(b, hedef) {
   if (!pushAyari_()) return 'kapali';
   if (hedef.kisiler.length) {
-    const s = pushGonder_([{ bildirim: b, filtre: kisiFiltresi_(hedef.kisiler) }])[0];
+    const s = pushGonder_([{ bildirim: b, alicilar: kisiKimlikleri_(hedef.kisiler) }])[0];
     if (s !== 'alici-yok') return s === 'gitti' ? 'kisi' : 'hata';
   }
-  const s = pushGonder_([{ bildirim: b, filtre: ekipFiltresi_(hedef.ekip) }])[0];
+  const s = pushGonder_([{ bildirim: b, alicilar: ekipKimlikleri_(hedef.ekip) }])[0];
   if (s === 'hata') return 'hata';
   return hedef.kisiler.length && s === 'alici-yok' ? 'kisi' : 'ekip';
 }
@@ -1573,14 +1571,14 @@ function gorevPush_(b, hedef) {
 function pushGonder_(hepsi) {
   const ayar = pushAyari_();
   if (!ayar || !hepsi.length) return hepsi.map(() => 'hata');
-  const l = hepsi.filter((x) => x.filtre.length);
+  const l = hepsi.filter((x) => x.alicilar.length);
   if (l.length < hepsi.length) {
     const s = l.length ? pushGonder_(l) : [];
-    return hepsi.map((x) => (x.filtre.length ? s.shift() : 'alici-yok'));
+    return hepsi.map((x) => (x.alicilar.length ? s.shift() : 'alici-yok'));
   }
   const istekler = l.map((x) => {
     const govde = {
-      app_id: ayar.appId, target_channel: 'push', filters: x.filtre,
+      app_id: ayar.appId, target_channel: 'push', include_aliases: { external_id: x.alicilar },
       headings: { en: x.bildirim.baslik, tr: x.bildirim.baslik },
       contents: { en: x.bildirim.mesaj, tr: x.bildirim.mesaj },
     };
@@ -1632,7 +1630,7 @@ function gunlukHatirlatma() {
       if (!eklenen.length) return;
       eklenen.forEach((x) => { yazilmis.add(anahtar(x)); satirlar.push(x); });
       const kisiler = hedef.kisiler.filter((x) => eklenen.some((e) => e.hedef === x.nickname));
-      mesajlar.push({ bildirim: b, filtre: kisiler.length ? kisiFiltresi_(kisiler) : ekipFiltresi_(hedef.ekip) });
+      mesajlar.push({ bildirim: b, alicilar: kisiler.length ? kisiKimlikleri_(kisiler) : ekipKimlikleri_(hedef.ekip) });
     });
     bildirimYaz_(satirlar);
     SpreadsheetApp.flush();
