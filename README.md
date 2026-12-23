@@ -201,13 +201,13 @@ const SURUM = '1.0.1';   // 1.0.0 → 1.0.1 → 1.0.2 …
 - **Android:** Portalı Chrome'da aç, giriş yap, Profil ekranından bildirimleri aç.
 - **iPhone (iOS 16.4 ve üstü):** Portalı Safari'de aç > **Paylaş** > **Ana Ekrana Ekle**. Portalı **ana ekrandaki simgeden** aç, giriş yap, Profil'den bildirimleri aç. Safari sekmesinde açıkken iPhone bildirime izin vermez.
 
-Görev atanınca bildirim adı yazılan üyelere gider. Bildirimi kapalı olan görevi zilde görür, ekibe gitmez. Kimse atanmamışsa ya da yazılan ad hiçbir üyeyle eşleşmiyorsa ekibe gider. Görev sonradan güncellenirse yeni eklenen sorumluya, sorun yaşanınca kaptana ve görevi atayana, tamamlanınca atayana bildirim gider. Bildirim metinleri gizli değildir; görev başlığına şifre, para ya da kişisel bilgi yazma.
+Görev atanınca bildirim adı yazılan üyelere gider. Bildirimi kapalı olan görevi zilde görür, ekibe gitmez. Kimse atanmamışsa ya da yazılan ad hiçbir üyeyle eşleşmiyorsa ekibe gider. Göreve sonradan eklenen sorumluya da bildirim gider. Görev tamamlanınca ekibin kaptanına bildirim gider. "Sorun yaşandı" telefona gitmez, yalnızca kaptanın ve atayanın zilinde görünür. Bildirim metinleri gizli değildir; görev başlığına şifre, para ya da kişisel bilgi yazma.
 
 Alt departmanı boş bırakılmış Mekanik üyeler, üç mekanik ekibin de ekip bildirimini alır. Kişi tek ekipteyse Üyeler dosyasında alt departmanını doldur.
 
 ### 7.3 Günlük hatırlatma
 
-Apps Script'te fonksiyon listesinden `tetikleyiciKur` seç, bir kez **Çalıştır**. Her gün 09:00-10:00 arasında teslimine 3 gün, 1 gün ve 0 gün kalan ile 1 gün geciken görevler hatırlatılır. Yeniden çalıştırmak ikinci bir tetikleyici açmaz. Hemen denemek için `gunlukHatirlatma` fonksiyonunu çalıştır; aynı gün ikinci kez çalışırsa aynı hatırlatma tekrarlanmaz.
+Apps Script'te fonksiyon listesinden `tetikleyiciKur` seç, bir kez **Çalıştır**. Her gün 09:00-10:00 arasında teslimine 1 gün kalan görev sorumlusuna, teslim tarihi 1 gün geçmiş ve bitmemiş görev ekibin kaptanına hatırlatılır. Yeniden çalıştırmak ikinci bir tetikleyici açmaz. Hemen denemek için `gunlukHatirlatma` fonksiyonunu çalıştır; aynı gün ikinci kez çalışırsa aynı hatırlatma tekrarlanmaz.
 
 ---
 

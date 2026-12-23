@@ -37,7 +37,7 @@ const KASALAR = ['Nakit', 'Maden Vakfı'];
 const HAREKET_TURLERI = ['Gelir', 'Harcama', 'Transfer'];
 const FIS_DURUMLARI = ['Fişli', 'Fişsiz'];
 const SORUN_SUSTURMA_DK = 30;
-const HATIRLATMA_FARKLARI = [3, 1, 0, -1];
+const HATIRLATMA_FARKLARI = [1, -1]; // 1 gün kala sorumluya, 1 gün geçince kaptana
 const KATILIM_EN_COK_DK = 16 * 60;
 const KATILIM_EN_COK_KISI = 100;
 
@@ -1278,7 +1278,8 @@ function gorevGuncelle_(d, u) {
   tabloGuncelle_(t, k, y);
   if (olaylar.length) {
     bildirimYaz_(olaylar.reduce((l, o) => l.concat(o.kisiler.map((x) => Object.assign({}, o.bildirim, { hedefTur: 'kisi', hedef: x.nickname }))), []));
-    ISTEK.sonra = () => { pushGonder_(olaylar.map((o) => ({ bildirim: Object.assign({}, o.bildirim, { mesaj: o.pushMesaji }), alicilar: kisiKimlikleri_(o.kisiler) }))); };
+    const telefona = olaylar.filter((o) => o.pushMesaji);
+    if (telefona.length) ISTEK.sonra = () => { pushGonder_(telefona.map((o) => ({ bildirim: Object.assign({}, o.bildirim, { mesaj: o.pushMesaji }), alicilar: kisiKimlikleri_(o.kisiler) }))); };
   }
   return { item: gorevCikti_(k) };
 }
@@ -1475,6 +1476,7 @@ function gorevAtayani_(k) {
 
 /**
  * Güncellemenin doğurduğu bildirimler: [{ bildirim, pushMesaji, kisiler }]. `eski` önceki değerler, `k` yeni hâldir.
+ * Telefona atama (kişiye) ve tamamlanma (kaptana) gider; `pushMesaji` boş olanlar yalnızca zile yazılır.
  * Yalnızca kişiye gider, ekibe düşmez. Kişi başına tek bildirim; aynı görevde aynı tür bildirimi bugün alan yeniden almaz (sorunda süre SORUN_SUSTURMA_DK).
  */
 function gorevOlaylari_(eski, k, u) {
@@ -1486,22 +1488,21 @@ function gorevOlaylari_(eski, k, u) {
     const not = harfler.length > 140 ? harfler.slice(0, 139).join('').trim() + '…' : harfler.join('');
     adaylar.push({
       tur: 'sorun', baslik: 'Sorun yaşandı: ', mesaj: 'Bildiren: ' + u.adSoyad + (not ? '. Not: ' + not : ''),
-      pushMesaji: not ? 'Not için portala bak.' : 'Ayrıntı için portala bak.', // push gizli değildir, not yazılmaz
       kisiler: ekipKaptanlari_(gorevEkibi_(k)).concat(gorevAtayani_(k) || []),
     });
   }
   if (gecti('Tamamlandı')) {
-    const atayan = gorevAtayani_(k);
-    adaylar.push({
-      tur: 'tamamlandi', baslik: 'Tamamlandı: ', mesaj: 'Tamamlayan: ' + u.adSoyad, pushMesaji: 'Ayrıntı için portala bak.',
-      kisiler: atayan ? [atayan] : ekipKaptanlari_(gorevEkibi_(k)),
-    });
+    const b = { tur: 'tamamlandi', baslik: 'Görev tamamlandı: ', mesaj: 'Tamamlayan: ' + u.adSoyad };
+    adaylar.push(
+      Object.assign({ pushMesaji: b.mesaj, kisiler: ekipKaptanlari_(gorevEkibi_(k)) }, b),
+      Object.assign({ kisiler: [].concat(gorevAtayani_(k) || []) }, b), // kaptan değilse yalnızca zilde
+    );
   }
   const onceki = new Set(sorumluListesi_(eski.sorumlular).map(normMetin));
   const eklenen = new Set(sorumluListesi_(v.sorumlular).map(normMetin).filter((ad) => !onceki.has(ad)));
   if (eklenen.size) {
     const mesaj = v.sonTarih ? 'Son tarih ' + v.sonTarih : 'Son tarih yok';
-    adaylar.push({
+    adaylar.unshift({ // kişi başına tek bildirim; telefona giden atama öne geçer
       tur: 'gorev', baslik: 'Sana görev atandı: ', mesaj: mesaj, pushMesaji: mesaj,
       kisiler: gorevHedefi_(k).kisiler.filter((x) => x.adSoyad !== ADSIZ && eklenen.has(normMetin(x.adSoyad))),
     });
@@ -1512,7 +1513,7 @@ function gorevOlaylari_(eski, k, u) {
   if (!adaylar.some((a) => a.kisiler.some((x) => !alan.has(kisi(x))))) return [];
   const baglanti = '#/isler?gorev=' + k.id;
   const bugun = bugun_();
-  const sorunMesaji = adaylar[0].tur === 'sorun' ? adaylar[0].mesaj : ''; // notu değişen sorun yeni sorundur
+  const sorunMesaji = (adaylar.find((a) => a.tur === 'sorun') || { mesaj: '' }).mesaj; // notu değişen sorun yeni sorundur
   const yazilmis = new Set(tabloOku_('bildirimler').kayitlar.map((b) => b.veri)
     .filter((b) => b.baglanti === baglanti && b.hedefTur === 'kisi' && b.tarih.slice(0, 10) === bugun
       // Aynı gün yeniden çıkan sorun kaçmasın; yalnızca kısa süreli ileri geri oynatma susturulur.
@@ -1599,7 +1600,7 @@ function pushGonder_(hepsi) {
   });
 }
 
-/** Günlük tetikleyici: teslimine 3 gün, 1 gün, 0 gün kalan ve 1 gün geciken açık görevler. */
+/** Günlük tetikleyici: teslimine 1 gün kalan açık görev sorumlusuna (yoksa ekibe), 1 gün geciken ekibin kaptanına. */
 function gunlukHatirlatma() {
   istekBaslat_();
   const yeni = kilitle_(() => {
@@ -1617,11 +1618,12 @@ function gunlukHatirlatma() {
       const fark = son - bugunNo;
       if (HATIRLATMA_FARKLARI.indexOf(fark) < 0) return;
       const b = {
-        tur: 'hatirlatma', baslik: k.veri.gorev, olusturan: 'Portal',
-        mesaj: fark < 0 ? -fark + ' gün gecikti' : fark === 0 ? 'Bugün teslim' : fark + ' gün kaldı',
+        tur: 'hatirlatma', baslik: (fark < 0 ? 'Görev tarihi geçti: ' : '') + k.veri.gorev, olusturan: 'Portal',
+        mesaj: fark < 0 ? 'Görev bitmedi. Son tarih ' + k.veri.sonTarih : '1 gün kaldı',
         baglanti: k.id ? '#/isler?gorev=' + k.id : '#/isler',
       };
-      const hedef = gorevHedefi_(k);
+      const kaptanlar = fark < 0 ? ekipKaptanlari_(gorevEkibi_(k)) : [];
+      const hedef = fark < 0 ? { kisiler: kaptanlar, satirlar: kaptanlar.map((x) => ({ hedefTur: 'kisi', hedef: x.nickname })) } : gorevHedefi_(k);
       const eklenen = hedef.satirlar.map((h) => Object.assign({}, b, h)).filter((x) => !yazilmis.has(anahtar(x)));
       if (!eklenen.length) return;
       eklenen.forEach((x) => { yazilmis.add(anahtar(x)); satirlar.push(x); });
