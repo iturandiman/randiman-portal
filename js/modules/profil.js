@@ -1,7 +1,7 @@
 /** Profil: kimlik, bildirim izni, uygulama kurulumu ve çıkış. Kurulum parçaları giriş ekranında da kullanılır. */
 import { logout } from '../core/auth.js';
 import { el, icon, mount } from '../core/dom.js';
-import { kurulumDurumu, kurulumIste, onKurulumChange, onPushChange, pushDurumu, pushIzniIste } from '../core/push.js';
+import { kurulumDurumu, kurulumIste, onKurulumChange, onPushChange, pushDurumu, pushIzniIste, pushKapat } from '../core/push.js';
 import { local } from '../core/store.js';
 import { silmeleriBitir } from '../core/sil.js';
 import { asilEkip } from '../core/teams.js';
@@ -68,6 +68,20 @@ function kurulumBolumu() {
     el('p', { class: 'kum' }, 'Bu tarayıcı şu an kurulum penceresi sunmuyor. Portal kurulu değilse tarayıcı menüsündeki "Uygulamayı yükle" ya da "Ana ekrana ekle" seçeneğine bak.'));
 }
 
+/** Genel sayfasındaki davette de kullanılır. */
+export function bildirimAcDugmesi() {
+  const ac = button({ metin: 'Bildirimleri aç', ikon: 'zil', tur: 'ana', onClick: () => busy(ac, async () => {
+    try {
+      const d = await pushIzniIste();
+      if (d === 'acik') toast('Bildirimler açıldı');
+      if (d === 'aciliyor') toast('Bildirimler açılıyor, yarım dakika sürebilir');
+    } catch {
+      toast('Bildirim servisine ulaşılamadı. Reklam engelleyiciyi ve bağlantını kontrol et.', { tur: 'danger' });
+    }
+  }) });
+  return ac;
+}
+
 function bildirimBolumu() {
   const d = pushDurumu();
   const kart = (rozet, metin, eylem) => el('div', { class: 'kart pf-kart' }, rozet, el('p', null, metin), eylem);
@@ -84,19 +98,19 @@ function bildirimBolumu() {
       'iPhone ve iPad\'de bildirim alabilmek için portalı önce ana ekrana ekle, sonra oradan açıp bu ekrana gel.',
       button({ metin: 'Nasıl eklenir?', ikon: 'anaEkran', onClick: iosRehberiAc }));
   }
-  if (d === 'acik') return kart(badge('Açık', 'ok', 'tamam'), 'Sana ya da ekibine görev atanınca bu cihaza bildirim gelir.');
+  if (d === 'acik') {
+    const kapat = button({ metin: 'Bildirimleri kapat', ikon: 'kapat', onClick: () => busy(kapat, async () => {
+      try { if (await pushKapat() === 'kapatildi') toast('Bildirimler bu cihazda kapatıldı'); }
+      catch { toast('Bildirimler kapatılamadı. Bağlantını kontrol edip tekrar dene.', { tur: 'danger' }); }
+    }) });
+    return kart(badge('Açık', 'ok', 'tamam'), 'Sana ya da ekibine görev atanınca bu cihaza bildirim gelir. Gelmiyorsa kapatıp yeniden aç, kayıt sıfırlanır.', kapat);
+  }
   if (d === 'engelli') {
     return kart(badge('Engelli', 'danger', 'uyari'),
       'Bildirim izni bu tarayıcıda kapalı. Açmak için tarayıcının site ayarlarından bildirimlere izin ver, sonra sayfayı yenile.');
   }
-  const ac = button({ metin: 'Bildirimleri aç', ikon: 'zil', tur: 'ana', onClick: () => busy(ac, async () => {
-    try {
-      if (await pushIzniIste() === 'acik') toast('Bildirimler açıldı');
-    } catch {
-      toast('Bildirim servisine ulaşılamadı. Reklam engelleyiciyi ve bağlantını kontrol et.', { tur: 'danger' });
-    }
-  }) });
-  return kart(badge('Kapalı', '', 'zil'), 'Görev atanınca ve teslim tarihi yaklaşınca haber almak için izin ver.', ac);
+  const ac = bildirimAcDugmesi();
+  return kart(badge('Kapalı', '', 'zil'), d === 'kapatildi' ? 'Bu cihazda kapattın. Görevleri zilden görmeye devam edersin.' : 'Görev atanınca ve teslim tarihi yaklaşınca haber almak için izin ver.', ac);
 }
 
 async function cikis() {
@@ -115,7 +129,11 @@ export default {
     const u = ctx.user;
     const bildirim = el('div');
     const kurulum = el('div');
-    const cizBildirim = () => mount(bildirim, bildirimBolumu());
+    const cizBildirim = () => {
+      const odakta = bildirim.contains(document.activeElement);
+      mount(bildirim, bildirimBolumu());
+      if (odakta) bildirim.querySelector('button')?.focus({ preventScroll: true });
+    };
     const cizKurulum = () => { mount(kurulum, kurulumBolumu()); cizBildirim(); };
     cizKurulum();
 

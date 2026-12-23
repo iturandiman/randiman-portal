@@ -168,7 +168,7 @@ export function diskAc(sahip) {
 // ---------- Cihaz deposu ----------
 
 const ONEK = 'rp:';
-const KALICI = ['yeni-uye', 'tema']; // çıkışta silinmeyenler
+const KALICI = ['yeni-uye', 'tema', 'push-kapali']; // çıkışta silinmeyenler
 const yedek = new Map(); // gizli sekme ya da dolu depoda bellekte tut
 
 export const local = {

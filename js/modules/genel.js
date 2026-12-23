@@ -4,11 +4,11 @@ import { bugun, formatUzun, parse, teslimDurumu } from '../core/dates.js';
 import { el, icon, mount, safeUrl } from '../core/dom.js';
 import { haftaAdi, ozetMetni } from '../core/katilim.js';
 import { hrefFor } from '../core/router.js';
-import { onPushChange, pushDurumu, pushIzniIste } from '../core/push.js';
+import { onPushChange, pushDurumu } from '../core/push.js';
 import { local, peek, query, subscribe } from '../core/store.js';
 import { asilEkip, normMetin, ONCELIKLER } from '../core/teams.js';
-import { bindQuery, busy, button, emptyState, kpi, kpiStrip, pageHead, section, skeleton, teslimRozeti, toast } from '../core/ui.js';
-import { iosRehberiAc } from './profil.js';
+import { bindQuery, button, emptyState, kpi, kpiStrip, pageHead, section, skeleton, teslimRozeti } from '../core/ui.js';
+import { bildirimAcDugmesi, iosRehberiAc } from './profil.js';
 
 const GRUP_SIRASI = { gecikti: 0, bugun: 1, yaklasti: 2, normal: 3, tarihsiz: 4 };
 
@@ -99,10 +99,7 @@ function bildirimDaveti(signal) {
     if (!['sorulmadi', 'kurulum-gerekli'].includes(d) || Date.now() - local.get('bildirim-sonra', 0) < HATIRLATMA_ARASI) { mount(kutu); return; }
     const ac = d === 'kurulum-gerekli'
       ? button({ metin: 'Nasıl eklenir?', ikon: 'anaEkran', tur: 'ana', onClick: iosRehberiAc })
-      : button({ metin: 'Bildirimleri aç', ikon: 'zil', tur: 'ana', onClick: () => busy(ac, async () => {
-        try { if (await pushIzniIste() === 'acik') toast('Bildirimler açıldı'); }
-        catch { toast('Bildirim servisine ulaşılamadı. Reklam engelleyiciyi ve bağlantını kontrol et.', { tur: 'danger' }); }
-      }) });
+      : bildirimAcDugmesi();
     mount(kutu, el('section', { class: 'kart gn-davet', 'aria-label': 'Bildirim daveti' },
       el('b', null, 'Bu cihazda bildirimler kapalı'),
       el('p', null, d === 'kurulum-gerekli'
