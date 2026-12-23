@@ -28,7 +28,7 @@ export function hataMesaji(err) {
   return err instanceof ApiError && err.message ? err.message : 'Beklenmeyen bir hata oluştu. Tekrar dene.';
 }
 
-export async function api(action, data = {}, { signal, timeout = CONFIG.API_TIMEOUT_MS } = {}) {
+export async function api(action, data = {}, { signal, timeout = CONFIG.API_TIMEOUT_MS, keepalive = false } = {}) {
   if (!CONFIG.API_URL) {
     throw new ApiError('NOT_CONFIGURED', 'Portal henüz sunucuya bağlanmadı. Yönetici js/config.js dosyasına Web App adresini eklemeli.');
   }
@@ -51,6 +51,7 @@ export async function api(action, data = {}, { signal, timeout = CONFIG.API_TIME
       redirect: 'follow',
       credentials: 'omit',
       cache: 'no-store',
+      keepalive,
       signal: denetim.signal,
     });
     govde = await yanit.text();

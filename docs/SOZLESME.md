@@ -70,6 +70,12 @@ Her aksiyon `BAD_REQUEST`, `CONFIG`, `SERVER` ve (giriş hariç) `AUTH_REQUIRED`
 | `tasks.update` | kapsamında durum, not, bitiş | kapsamında tam; `Tüm Takım` görevinde üye gibi | tam |
 | `mailFinder.*` | Organizasyon | Organizasyon | evet |
 | `finance.*` | hayır | hayır | evet |
+| `ideas.delete`, `sponsors.delete` | kendi kaydı ya da Organizasyon | kendi kaydı ya da Organizasyon | evet |
+| `needs.delete` | kendi kaydı | kendi kaydı | evet |
+| `tasks.delete` | hayır | kapsamı, `Tüm Takım` hariç | tümü |
+| `mailFinder.deleteContact` | Organizasyon | Organizasyon | evet |
+
+Silme: istek `{ id }`, yanıt `{ silinen }`; satır Sheet'ten kalıcı silinir. 10 saniyelik "Geri al" arayüzdedir (`js/core/sil.js`), süre dolmadan istek gitmez. "Kendi kaydı" ad eşleşmesidir; `Ad_Soyad` boşsa ya da iki üyede aynıysa geçerli değildir. Şirket kişileriyle, görev bildirimleriyle birlikte silinir. Kişisi olan şirketi yalnızca Org+YK siler.
 
 ### 1.4 Oturum
 
@@ -263,7 +269,7 @@ Kayıt numaraları (`G-`, `B-`, `M-`) kilit altında "en büyük numara + 1", en
 
 ### 3.1 Ekip ve kapsam
 
-Ekip adları ve sırası: `Şasi ve Kompozit`, `Taşıt Dinamiği`, `Güç Aktarım`, `Elektronik & Yazılım`, `Organizasyon`, `Yönetim Kurulu`, `Tüm Takım`. `Uyeler.Ana_Departman` değeri `YK` ekip adı olarak `Yönetim Kurulu`dur.
+Ekip adları ve sırası: `Şasi ve Kompozit`, `Taşıt Dinamiği`, `Güç Aktarım`, `Organizasyon`, `Yönetim Kurulu`, `Tüm Takım`. Elektronik & Yazılım yalnızca departmandır; o üyeler görevlerden yalnızca `Tüm Takım`ı görür, kaptanı görev açamaz. `Uyeler.Ana_Departman` değeri `YK` ekip adı olarak `Yönetim Kurulu`dur.
 
 | Kullanıcı | `ekipler` (görme) | Görev açma ve tam düzenleme |
 |---|---|---|

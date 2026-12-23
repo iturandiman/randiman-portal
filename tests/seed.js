@@ -53,7 +53,8 @@ function olustur() {
     id: no('G', ++gn), ekip, gorev: ad, aciklama: '', sorumlular: [], atayan: 'Cem Alkan', sonTarih: son === null ? '' : D.format(son),
     durum, bitisTarihi: '', oncelik: 'Orta', not: '', puanlama: null, denetleyen: '', geriBildirim: '', sonGuncelleme: `${g(-2)} 18:04`, baslangic: son === null ? g(-4) : D.format(son - 3 - (gn * 5) % 13), ...ek,
   });
-  const [SASI, TASIT, GUC, ELK, ORG, YK, TUM] = T.EKIP_ADLARI;
+  const [SASI, TASIT, GUC, ORG, YK, TUM] = T.EKIP_ADLARI;
+  const ELK = 'Elektronik & Yazılım'; // İş Takip'ten kaldırılan ekip: satırları kalır, kimseye görünmez
   const gorevler = [
     gorev(SASI, 'Ön kule bağlantı braketi', b + 3, 'Yapılıyor', { aciklama: '3 mm S355 sac.\nDelik toleransı H8.', sorumlular: ['Aylin Taşkın', 'Kerem Ulusoy'], atayan: 'Kerem Ulusoy', oncelik: 'Yüksek' }),
     gorev(SASI, 'Karbon ön panel kalıbı', b + 4, 'Beklemede', { sorumlular: ['Aylin Taşkın'] }),

@@ -4,8 +4,9 @@ import { api } from '../core/api.js';
 import { getUser } from '../core/auth.js';
 import { el, icon, mount, safeUrl } from '../core/dom.js';
 import { invalidate, mutate } from '../core/store.js';
-import { durumTonu, isOrgYetkili, normMetin, VARSAYILAN_SECENEKLER } from '../core/teams.js';
-import { badge, bindQuery, busy, button, emptyState, extLink, formSheet, infoList, openSheet, pageHead, searchBox, toast } from '../core/ui.js';
+import { sil } from '../core/sil.js';
+import { durumTonu, isOrgYetkili, kendiKaydi, normMetin, VARSAYILAN_SECENEKLER } from '../core/teams.js';
+import { badge, bindQuery, busy, button, emptyState, extLink, formSheet, infoList, openSheet, pageHead, searchBox, silBolumu, toast } from '../core/ui.js';
 
 async function secenekleriAl(ctx) {
   try {
@@ -62,6 +63,7 @@ export async function openCreate(ctx, baslangic = {}) {
 async function openDetail(ctx, item) {
   const user = ctx.user || getUser();
   const yetkili = isOrgYetkili(user);
+  const silici = (adim) => { if (adim === 'sil') sil('fikir', item.id); };
 
   const ozet = el('div', { class: 'sira' },
     badge(item.durum, durumTonu(item.durum)),
@@ -80,7 +82,7 @@ async function openDetail(ctx, item) {
     openSheet({
       title: item.baslik,
       subtitle: `${item.format} · ${item.kategori}`,
-      body: el('div', { class: 'yigin' }, ozet, bilgiler),
+      body: (s) => el('div', { class: 'yigin' }, ozet, bilgiler, kendiKaydi(user, item.oneren) && silBolumu(s, silici)),
     });
     return null;
   }
@@ -92,6 +94,7 @@ async function openDetail(ctx, item) {
     title: item.baslik,
     subtitle: `${item.format} · ${item.kategori}`,
     submitText: 'Güncelle',
+    sil: silici,
     ust: el('div', { class: 'yigin' }, ozet, bilgiler),
     alanlar: [
       { ad: 'durum', etiket: 'Durum', tur: 'chips', zorunlu: true, secenekler: durumSecenekleri, deger: item.durum },

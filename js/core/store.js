@@ -15,8 +15,15 @@ function kayitAl(action, data) {
   return kayitlar.get(a);
 }
 
+// sil.js bağlar: silinmeyi bekleyen kayıtlar okunurken ayıklanır, önbellekte durur.
+let suzgec = (action, value) => value;
+export function suzgecBagla(fn) { suzgec = fn; }
+
 function yayinla(k) {
-  for (const a of [...k.aboneler]) a.fn(k.value);
+  for (const a of [...k.aboneler]) a.fn(suzgec(k.action, k.value));
+}
+export function yenidenYayinla() {
+  for (const k of kayitlar.values()) if (k.var) yayinla(k);
 }
 
 function yaz(k, value) {
@@ -50,9 +57,9 @@ function getir(k) {
 
 export function query(action, data = {}, { ttl = TTL, force = false } = {}) {
   const k = kayitAl(action, data);
-  if (force || !k.var) return getir(k);
+  if (force || !k.var) return getir(k).then((v) => suzgec(action, v));
   if (Date.now() - k.zaman > ttl) getir(k).catch(() => {});
-  return Promise.resolve(k.value);
+  return Promise.resolve(suzgec(action, k.value));
 }
 
 export function subscribe(action, data, fn, onError) {
@@ -64,7 +71,7 @@ export function subscribe(action, data, fn, onError) {
 
 export const peek = (action, data = {}) => {
   const k = kayitlar.get(anahtar(action, data));
-  return k && k.var ? k.value : undefined;
+  return k && k.var ? suzgec(action, k.value) : undefined;
 };
 
 export const setData = (action, data, value) => yaz(kayitAl(action, data), value);
@@ -77,6 +84,11 @@ export function mutate(action, data, fn) {
   yaz(k, fn(eski));
   const benim = k.surum;
   return () => { if (k.surum === benim) yaz(k, eski); };
+}
+
+/** Aynı aksiyonun, verisi ne olursa olsun, bütün kayıtlarını değiştirir. */
+export function mutateHepsi(action, fn) {
+  for (const k of kayitlar.values()) if (k.action === action && k.var) yaz(k, fn(k.value));
 }
 
 export function invalidate(action) {

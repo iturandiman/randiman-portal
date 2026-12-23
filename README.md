@@ -215,7 +215,7 @@ Eski dosya: `Randiman_Gorev_Takibi.xlsm`, `Görevler` sayfası (başlıklar 7. s
 | `Isler` sütunu | Eski Excel | Not |
 |---|---|---|
 | A `ID` | yok | `G-0001`, `G-0002`… Zorunlu; ilk hücreleri yazıp aşağı sürükle |
-| B `Ekip` | `Ekip` | `Şasi ve Kompozit`, `Taşıt Dinamiği`, `Güç Aktarım`, `Elektronik & Yazılım`, `Organizasyon`, `Yönetim Kurulu`, `Tüm Takım`. Listede olmayan ad portalda görünmez |
+| B `Ekip` | `Ekip` | `Şasi ve Kompozit`, `Taşıt Dinamiği`, `Güç Aktarım`, `Organizasyon`, `Yönetim Kurulu`, `Tüm Takım`. Listede olmayan ad portalda görünmez |
 | C `Görev` | `Görev` | |
 | D `Açıklama` | yok | Boş bırak |
 | E `Sorumlular` | `Sorumlular` | Birden fazlaysa virgülle ayır. Bildirim için `Uyeler`deki adla aynı olmalı |

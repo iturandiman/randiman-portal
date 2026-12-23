@@ -2,11 +2,11 @@
 import { CONFIG } from '../config.js';
 
 export const TUM_TAKIM = 'Tüm Takım';
+/** Görev ekipleri. Elektronik & Yazılım departmandır ama İş Takip'te ekibi yoktur; apps_script.gs EKIP_ADLARI ile aynı kalmalı. */
 export const EKIPLER = [
   { ad: 'Şasi ve Kompozit', kisa: 'Şasi', kod: 'sasi' },
   { ad: 'Taşıt Dinamiği', kisa: 'Taşıt Din.', kod: 'tasit' },
   { ad: 'Güç Aktarım', kisa: 'Güç Akt.', kod: 'guc' },
-  { ad: 'Elektronik & Yazılım', kisa: 'Elektronik', kod: 'elektronik' },
   { ad: 'Organizasyon', kisa: 'Org.', kod: 'organizasyon' },
   { ad: 'Yönetim Kurulu', kisa: 'YK', kod: 'yk' },
   { ad: TUM_TAKIM, kisa: 'Takım', kod: 'takim' },
@@ -23,7 +23,7 @@ export const KASALAR = ['Nakit', 'Maden Vakfı'];
 export const HAREKET_TURLERI = ['Gelir', 'Harcama', 'Transfer'];
 export const FIS_DURUMLARI = ['Fişli', 'Fişsiz'];
 export const FINANS_KATEGORILERI = [
-  ...EKIP_ADLARI.slice(0, 5), 'Malzeme', 'Atölye', 'Ulaşım', 'Yarışma ve Kayıt', 'Etkinlik', 'Diğer',
+  ...MEKANIK_EKIPLER, 'Elektronik & Yazılım', 'Organizasyon', 'Malzeme', 'Atölye', 'Ulaşım', 'Yarışma ve Kayıt', 'Etkinlik', 'Diğer',
 ];
 
 /** Sheet'te doğrulama listesi yoksa geçerli olan değerler. */
@@ -53,6 +53,9 @@ export const VARSAYILAN_SECENEKLER = {
 export const isYK = (user) => !!user && user.rol === 'YK';
 export const isKaptan = (user) => !!user && user.rol === 'Kaptan';
 export const isOrgYetkili = (user) => isYK(user) || (!!user && user.anaDepartman === 'Organizasyon');
+
+/** Kaydı kendisi eklemiş mi? Kesin denetim sunucudadır (aynı adlı iki üye varsa reddeder). */
+export const kendiKaydi = (user, ad) => !!user && !!ad && ad !== 'Adsız üye' && normMetin(user.adSoyad) === normMetin(ad);
 
 export function gorunurEkipler(user) {
   if (!user) return [];

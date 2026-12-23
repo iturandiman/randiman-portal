@@ -4,8 +4,9 @@ import { api } from '../core/api.js';
 import { getUser } from '../core/auth.js';
 import { el, icon, mount, safeUrl } from '../core/dom.js';
 import { invalidate, mutate } from '../core/store.js';
-import { durumTonu, ihtiyacEkibi, isYK, normMetin, oncelikTonu, VARSAYILAN_SECENEKLER } from '../core/teams.js';
-import { badge, bindQuery, busy, button, emptyState, extLink, formSheet, infoList, openSheet, pageHead, searchBox, toast } from '../core/ui.js';
+import { sil } from '../core/sil.js';
+import { durumTonu, ihtiyacEkibi, isYK, kendiKaydi, normMetin, oncelikTonu, VARSAYILAN_SECENEKLER } from '../core/teams.js';
+import { badge, bindQuery, busy, button, emptyState, extLink, formSheet, infoList, openSheet, pageHead, searchBox, silBolumu, toast } from '../core/ui.js';
 import { mountDeniz } from './deniz-widget.js';
 
 async function secenekleriAl(ctx) {
@@ -68,6 +69,7 @@ export async function openCreate(ctx, baslangic = {}) {
 async function openDetail(ctx, item) {
   const user = ctx.user || getUser();
   const yk = isYK(user);
+  const silici = (adim) => { if (adim === 'sil') sil('ihtiyac', item.id); };
 
   const ozet = el('div', { class: 'sira' },
     badge(item.onem, oncelikTonu(item.onem), item.onem === 'Acil' ? 'uyari' : 'bayrak'),
@@ -85,7 +87,7 @@ async function openDetail(ctx, item) {
     openSheet({
       title: item.ihtiyac,
       subtitle: `${item.ekip} · ${item.onem}`,
-      body: el('div', { class: 'yigin' }, ozet, bilgiler),
+      body: (s) => el('div', { class: 'yigin' }, ozet, bilgiler, kendiKaydi(user, item.kisi) && silBolumu(s, silici)),
     });
     return null;
   }
@@ -97,6 +99,7 @@ async function openDetail(ctx, item) {
     title: item.ihtiyac,
     subtitle: `${item.ekip} · ${item.onem}`,
     submitText: 'Durumu güncelle',
+    sil: silici,
     ust: el('div', { class: 'yigin' }, ozet, bilgiler),
     alanlar: [
       { ad: 'durum', etiket: 'Durum', tur: 'chips', zorunlu: true, secenekler: durumSecenekleri, deger: item.durum },

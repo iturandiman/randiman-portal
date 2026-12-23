@@ -5,8 +5,9 @@ import { getUser } from '../core/auth.js';
 import { el, icon, mount, safeUrl } from '../core/dom.js';
 import { hrefFor } from '../core/router.js';
 import { invalidate, mutate, peek, query } from '../core/store.js';
-import { alanAdi, durumTonu, isOrgYetkili, normMetin, oncelikTonu, sirketIdUret, VARSAYILAN_SECENEKLER } from '../core/teams.js';
-import { badge, bindQuery, busy, button, emptyState, extLink, field, formSheet, infoList, notice, openSheet, pageHead, searchBox, toast } from '../core/ui.js';
+import { sil } from '../core/sil.js';
+import { alanAdi, durumTonu, isOrgYetkili, kendiKaydi, normMetin, oncelikTonu, sirketIdUret, VARSAYILAN_SECENEKLER } from '../core/teams.js';
+import { badge, bindQuery, busy, button, confirm, emptyState, extLink, field, formSheet, infoList, notice, openSheet, pageHead, searchBox, silBolumu, toast } from '../core/ui.js';
 
 async function secenekleriAl(ctx) {
   try {
@@ -180,6 +181,11 @@ export async function openCreate(ctx, baslangic = {}) {
   return sonuc.item || null;
 }
 
+/** Kişisi olan şirket silinirken kişiler de gider; yalnızca o zaman sorulur. */
+export const sirketSilinsinMi = (s, kisi) => (kisi > 0
+  ? confirm({ title: 'Şirket silinsin mi?', message: `${s.firma} ile birlikte kayıtlı ${kisi} kişi de silinir.`, ok: 'Evet, sil', danger: true })
+  : true);
+
 async function openDetail(ctx, item, iletisimGizli) {
   const user = ctx.user || getUser();
   const yetkili = isOrgYetkili(user);
@@ -216,6 +222,7 @@ async function openDetail(ctx, item, iletisimGizli) {
     { etiket: 'Tarih', deger: item.tarih },
   ]);
 
+  const silici = (adim) => (adim === 'sil' ? sil('sirket', item.id) : sirketSilinsinMi(item, item.kisiSayisi));
   const ustIcerik = el('div', { class: 'yigin' }, ozet, sirketBaglanti, gizliNot, bilgiler);
 
   if (!yetkili) {
@@ -223,7 +230,7 @@ async function openDetail(ctx, item, iletisimGizli) {
       title: item.firma,
       subtitle: item.sektor,
       size: 'lg',
-      body: ustIcerik,
+      body: (s) => el('div', { class: 'yigin' }, ustIcerik, kendiKaydi(user, item.arastiran) && silBolumu(s, silici)),
     });
     return null;
   }
@@ -238,6 +245,7 @@ async function openDetail(ctx, item, iletisimGizli) {
     subtitle: item.sektor,
     size: 'lg',
     submitText: 'Güncelle',
+    sil: silici,
     ust: ustIcerik,
     alanlar: [
       { ad: 'durum', etiket: 'Durum', tur: 'select', zorunlu: true, secenekler: durumSec, deger: item.durum },

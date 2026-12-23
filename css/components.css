@@ -296,3 +296,10 @@ body:has(.sheet--sm) .toastlar { top: calc(var(--safe-t) + var(--s2)); bottom: a
   .sheet { max-height: calc(100dvh - 128px); }
   body:has(.katman) .toastlar { top: var(--s3); bottom: auto; }
 }
+
+/* Silme: pencere sonunda durur, kaydet düğmesinin yanına konmaz. */
+.sheet__sil { margin-top: var(--s2); padding-top: var(--s4); border-top: 1px solid var(--border); }
+/* Geri alma süresi: alt kenarda kısalan çizgi */
+.toast--sayac { position: relative; overflow: hidden; }
+.toast--sayac::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--orange); transform-origin: left; animation: toast-sayac var(--sure) linear forwards; }
+@keyframes toast-sayac { to { transform: scaleX(0); } }

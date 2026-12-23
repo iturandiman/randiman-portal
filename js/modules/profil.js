@@ -3,6 +3,7 @@ import { logout } from '../core/auth.js';
 import { el, icon, mount } from '../core/dom.js';
 import { kurulumDurumu, kurulumIste, onKurulumChange, onPushChange, pushDurumu, pushIzniIste } from '../core/push.js';
 import { local } from '../core/store.js';
+import { silmeleriBitir } from '../core/sil.js';
 import { asilEkip } from '../core/teams.js';
 import { badge, busy, button, confirm, infoList, notice, openSheet, pageHead, personMark, section, toast } from '../core/ui.js';
 
@@ -103,7 +104,7 @@ async function cikis() {
     title: 'Çıkış yapılsın mı?', message: 'Tekrar girmek için nickname ve şifren gerekecek.',
     ok: 'Çıkış yap', danger: true,
   });
-  if (evet) await logout();
+  if (evet) { await silmeleriBitir(); await logout(); }
 }
 
 export default {

@@ -40,7 +40,7 @@ const TOAST_IKON = { ok: 'tamamDaire', info: 'bilgi', warn: 'uyari', danger: 'ha
 
 const toastKapat = new WeakMap(); // yer açmak için kaldırılan bildirim de odağı ve sayacını bırakır
 
-export function toast(mesaj, { tur = 'ok', sure, eylem } = {}) {
+export function toast(mesaj, { tur = 'ok', sure, eylem, sayac = false } = {}) {
   const alan = document.getElementById('toastlar');
   while (alan.children.length >= 3) toastKapat.get(alan.firstElementChild)();
   const kapat = () => {
@@ -49,7 +49,7 @@ export function toast(mesaj, { tur = 'ok', sure, eylem } = {}) {
     kutu.remove();
     if (odakta && yigin.length) yigin[yigin.length - 1].sheet.el.focus({ preventScroll: true });
   };
-  const kutu = el('div', { class: ['toast', `toast--${tur}`], role: tur === 'danger' ? 'alert' : 'status' },
+  const kutu = el('div', { class: ['toast', `toast--${tur}`, sayac && 'toast--sayac'], style: sayac ? { '--sure': `${sure}ms` } : null, role: tur === 'danger' ? 'alert' : 'status' },
     icon(TOAST_IKON[tur] || 'bilgi'),
     el('span', { class: 'esne' }, mesaj),
     eylem && button({ metin: eylem.metin, tur: 'sade', onClick: () => { kapat(); eylem.fn(); } }),
@@ -492,7 +492,15 @@ export function createForm(tanimlar, { onSubmit } = {}) {
   };
 }
 
-export function formSheet({ title, subtitle, alanlar, ust, submitText = 'Kaydet', submit, size, basari }) {
+/** Ayrıntı penceresinin sonundaki Sil düğmesi. `fn` false döndürürse (vazgeçildi) pencere açık kalır. */
+export const silBolumu = (sheet, fn) => el('div', { class: 'sheet__sil' },
+  button({ metin: 'Sil', ikon: 'sil', tur: 'tehlike', onClick: async () => {
+    if (await fn('sor') === false) return;
+    await sheet.close(null, { force: true });
+    fn('sil');
+  } }));
+
+export function formSheet({ title, subtitle, alanlar, ust, submitText = 'Kaydet', submit, size, basari, sil }) {
   let istekId = yeniIstekId();
   let sonDeneme = '';
   const uyari = el('div', { role: 'alert' });
@@ -524,7 +532,7 @@ export function formSheet({ title, subtitle, alanlar, ust, submitText = 'Kaydet'
   gonder.setAttribute('form', form.el.id);
   const sheet = openSheet({
     title, subtitle, size, dirty: true,
-    body: el('div', { class: 'yigin' }, uyari, ust, form.el),
+    body: (s) => el('div', { class: 'yigin' }, uyari, ust, form.el, sil && silBolumu(s, sil)),
     footer: (s) => [button({ metin: 'Vazgeç', onClick: () => s.close() }), gonder],
   });
   return sheet.closed.then((sonuc) => (sonuc === undefined ? null : sonuc));

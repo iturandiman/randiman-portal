@@ -24,7 +24,8 @@ const ONESIGNAL_UCU = 'https://api.onesignal.com/notifications';
 
 const TUM_TAKIM = 'Tüm Takım';
 const YONETIM = 'Yönetim Kurulu';
-const EKIP_ADLARI = ['Şasi ve Kompozit', 'Taşıt Dinamiği', 'Güç Aktarım', 'Elektronik & Yazılım', 'Organizasyon', YONETIM, TUM_TAKIM];
+/** Görev ekipleri. Elektronik & Yazılım departmandır ama İş Takip'te ekibi yoktur; js/core/teams.js EKIPLER ile aynı kalmalı. */
+const EKIP_ADLARI = ['Şasi ve Kompozit', 'Taşıt Dinamiği', 'Güç Aktarım', 'Organizasyon', YONETIM, TUM_TAKIM];
 const MEKANIK_EKIPLER = EKIP_ADLARI.slice(0, 3);
 const DEPARTMANLAR = ['Mekanik', 'Elektronik & Yazılım', 'Organizasyon', 'YK'];
 const ROLLER = ['Üye', 'Kaptan', 'YK'];
@@ -136,26 +137,37 @@ const AKSIYONLAR = {
   'ideas.create': { yetki: 'uye', yaz: true, tekrar: true, fn: fikirEkle_ },
   'ideas.update': { yetki: 'orgYk', yaz: true, fn: fikirGuncelle_ },
 
+  'ideas.delete': { yetki: 'uye', yaz: true, fn: fikirSil_ },
+
   'needs.list': { yetki: 'uye', fn: ihtiyacListe_ },
   'needs.create': { yetki: 'uye', yaz: true, tekrar: true, fn: ihtiyacEkle_ },
   'needs.update': { yetki: 'yk', yaz: true, fn: ihtiyacGuncelle_ },
+
+  'needs.delete': { yetki: 'uye', yaz: true, fn: ihtiyacSil_ },
 
   'sponsors.list': { yetki: 'uye', fn: sponsorListe_ },
   'sponsors.create': { yetki: 'uye', yaz: true, tekrar: true, fn: sponsorEkle_ },
   'sponsors.update': { yetki: 'orgYk', yaz: true, fn: sponsorGuncelle_ },
 
+  'sponsors.delete': { yetki: 'uye', yaz: true, fn: sponsorSil_ },
+
   'tasks.list': { yetki: 'uye', fn: gorevListe_ },
   'tasks.create': { yetki: 'gorevAcan', yaz: true, tekrar: true, fn: gorevEkle_ },
   'tasks.update': { yetki: 'uye', yaz: true, fn: gorevGuncelle_ },
+
+  'tasks.delete': { yetki: 'gorevAcan', yaz: true, fn: gorevSil_ },
 
   'mailFinder.company': { yetki: 'orgYk', fn: sirketGetir_ },
   'mailFinder.save': { yetki: 'orgYk', yaz: true, tekrar: true, fn: kisileriKaydet_ },
   'mailFinder.updateContact': { yetki: 'orgYk', yaz: true, fn: kisiGuncelle_ },
 
+  'mailFinder.deleteContact': { yetki: 'orgYk', yaz: true, fn: kisiSil_ },
+
   'finance.summary': { yetki: 'yk', fn: () => ({ ozet: finansOzet_(), sheetUrl: 'https://docs.google.com/spreadsheets/d/' + dosyaId_('finans') + '/edit' }) },
   'finance.list': { yetki: 'yk', fn: finansListe_ },
   'finance.create': { yetki: 'yk', yaz: true, tekrar: true, fn: finansEkle_ },
   'finance.void': { yetki: 'yk', yaz: true, fn: finansIptal_ },
+  'finance.delete': { yetki: 'yk', yaz: true, fn: finansSil_ },
 };
 
 // ===================================================================================
@@ -409,7 +421,7 @@ function gorunurEkipler_(u) {
   if (u.anaDepartman === 'Mekanik') {
     if (MEKANIK_EKIPLER.indexOf(u.altDepartman) >= 0) e = [u.altDepartman];
     else if (!u.altDepartman && u.rol === 'Kaptan') e = MEKANIK_EKIPLER.slice();
-  } else if (DEPARTMANLAR.indexOf(u.anaDepartman) >= 0) e = [asilEkip_(u)];
+  } else if (DEPARTMANLAR.indexOf(u.anaDepartman) >= 0) e = [asilEkip_(u)].filter((x) => EKIP_ADLARI.indexOf(x) >= 0);
   return e.concat(TUM_TAKIM);
 }
 /** Kullanıcının görev açabildiği ve tam düzenleyebildiği ekipler. */
@@ -1240,6 +1252,58 @@ function finansIptal_(d, u) {
   return { item: finansCikti_(k), ozet: finansOzet_() };
 }
 
+// ---------- Silme (SOZLESME 1.12). Geri alma süresi arayüzdedir; buraya gelen istek kalıcıdır. ----------
+
+/** Satırlar aşağıdan yukarı silinir, böylece kalanların numarası kaymaz. */
+function tabloSil_(t, kayitlar) {
+  const satirlar = kayitlar.map((k) => k.satir).sort((a, b) => b - a);
+  // Sheets, dondurulmuş başlık dışındaki bütün satırların silinmesine izin vermez.
+  if (t.sekme.getMaxRows() - satirlar.length < 2) t.sekme.insertRowsAfter(t.sekme.getMaxRows(), 1);
+  satirlar.forEach((s) => t.sekme.deleteRow(s));
+}
+/** Kayıtlarda yalnızca ad durur: adsız ya da adı başka bir üyeyle aynı olan kişi, kaydın sahibi sayılmaz. */
+function kendiKaydi_(u, ad) {
+  const ben = normMetin(u.adSoyad);
+  return u.adSoyad !== ADSIZ && normMetin(ad) === ben && uyeler_().filter((x) => normMetin(x.adSoyad) === ben).length === 1;
+}
+function silmeDenetle_(izinli) { if (!izinli) throw new ApiHata_('FORBIDDEN', 'Bu kaydı silme yetkin yok.'); }
+
+function tekSil_(anahtar, d, izin) {
+  const id = idAl_(d);
+  const t = tabloOku_(anahtar);
+  const k = kayitBul_(t, id);
+  if (izin) silmeDenetle_(izin(k));
+  tabloSil_(t, [k]);
+  return { silinen: id };
+}
+function fikirSil_(d, u) { return tekSil_('fikir', d, (k) => orgYkMi_(u) || kendiKaydi_(u, k.veri.oneren)); }
+function ihtiyacSil_(d, u) { return tekSil_('ihtiyac', d, (k) => u.rol === 'YK' || kendiKaydi_(u, k.veri.kisi)); }
+function kisiSil_(d) { return tekSil_('kisiler', d); }
+function finansSil_(d) { return tekSil_('finans', d); }
+
+/** Kişileriyle birlikte siler; aynı firma tabloda ikinci kez yazılıysa kişiler kalan satırındır. */
+function sponsorSil_(d, u) {
+  const t = tabloOku_('sponsor');
+  const k = kayitBul_(t, idAl_(d));
+  const kt = tabloOku_('kisiler');
+  const kisiler = t.kayitlar.some((x) => x !== k && x.temelId === k.temelId) ? [] : kt.kayitlar.filter((x) => x.veri.sirketId === k.temelId);
+  silmeDenetle_(orgYkMi_(u) || (kendiKaydi_(u, k.veri.arastiran) && !kisiler.length));
+  if (kisiler.length) tabloSil_(kt, kisiler);
+  tabloSil_(t, [k]);
+  return { silinen: k.id, kisi: kisiler.length };
+}
+/** Görevin bildirimleri de silinir; zildeki bağlantı boşa çıkmasın. */
+function gorevSil_(d, u) {
+  const t = tabloOku_('isler');
+  const k = kayitBul_(t, idAl_(d));
+  silmeDenetle_(gorevKapsami_(u).indexOf(gorevEkibi_(k)) >= 0);
+  const bt = tabloOku_('bildirimler');
+  const b = bt.kayitlar.filter((x) => x.veri.baglanti === '#/isler?gorev=' + k.id);
+  if (b.length) tabloSil_(bt, b);
+  tabloSil_(t, [k]);
+  return { silinen: k.id };
+}
+
 // ===================================================================================
 // 11. Bildirimler ve OneSignal
 // ===================================================================================
@@ -1356,6 +1420,7 @@ function gunlukHatirlatma() {
     const satirlar = [];
     tabloOku_('isler').kayitlar.forEach((k) => {
       const son = gunNo_(k.veri.sonTarih);
+      if (EKIP_ADLARI.indexOf(gorevEkibi_(k)) < 0) return; // portalda görünmeyen ekip
       if (son == null || k.veri.durum === 'Tamamlandı' || k.veri.durum === 'İptal') return;
       const fark = son - bugunNo;
       if (HATIRLATMA_FARKLARI.indexOf(fark) < 0) return;

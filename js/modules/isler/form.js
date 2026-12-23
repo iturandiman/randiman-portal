@@ -8,6 +8,7 @@ import {
   GOREV_DURUMLARI, MEKANIK_EKIPLER, ONCELIKLER, TUM_TAKIM, durumTonu, gorevAcilabilirEkipler, gorevGuncelleyebilir,
   gorevTamYetki, normMetin, oncelikTonu,
 } from '../../core/teams.js';
+import { sil } from '../../core/sil.js';
 import { badge, button, formSheet, infoList, openSheet, teslimRozeti, toast } from '../../core/ui.js';
 import { durumIkonu } from './liste.js';
 
@@ -256,6 +257,7 @@ export async function openDetail(ctx, g) {
     title: tam ? 'Görevi düzenle' : g.gorev,
     subtitle: g.ekip,
     size: 'lg',
+    sil: tam ? (adim) => { if (adim === 'sil') sil('gorev', g.id); } : null,
     ust: el('div', { class: 'yigin' }, ozet(g), bilgiler(g, tam)),
     alanlar,
     submit: async (d) => {

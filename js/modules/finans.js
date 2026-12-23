@@ -7,10 +7,11 @@ import { api, ApiError, hataMesaji, yeniIstekId } from '../core/api.js';
 import { AYLAR, bugun, format, parcala, parse, toInput, zamanDegeri } from '../core/dates.js';
 import { clear, el, icon, mount, safeUrl, uid } from '../core/dom.js';
 import { invalidate, peek } from '../core/store.js';
+import { sil } from '../core/sil.js';
 import { FINANS_KATEGORILERI, FIS_DURUMLARI, HAREKET_TURLERI, KASALAR, isYK, normMetin } from '../core/teams.js';
 import {
   badge, bindQuery, busy, button, confirm, createForm, csvDownload, emptyState, extLink, formatTL,
-  infoList, kpi, notice, openSheet, pageHead, searchBox, section, segment, skeleton, toast,
+  infoList, kpi, notice, openSheet, pageHead, searchBox, section, segment, silBolumu, skeleton, toast,
 } from '../core/ui.js';
 
 const TUTAR_EN_COK = 100000000000; // kuruş (SOZLESME 1.10)
@@ -261,11 +262,13 @@ const tutarBlogu = (h, kasa) => {
 };
 
 function detayAc(ctx, h) {
+  const silici = (adim) => (adim === 'sil' ? sil('finans', h.id)
+    : confirm({ title: 'Kayıt tamamen silinsin mi?', message: `${h.aciklama} (${formatTL(h.tutar)}) tablodan da kalkar. Geçmişte görünsün istiyorsan "İptal et"i kullan.`, ok: 'Evet, sil', danger: true }));
   const iptal = iptalMi(h);
   const link = h.fisLinki && (safeUrl(h.fisLinki) ? extLink(h.fisLinki, 'Fişi aç', { class: 'fn-link' }) : h.fisLinki);
   openSheet({
     title: h.tur, subtitle: `${h.id} · ${h.tarih}`,
-    body: el('div', { class: 'yigin' },
+    body: (s) => el('div', { class: 'yigin' },
       el('div', { class: ['fn-detay-tutar', iptal && 'fn-ustu-cizili'] }, tutarBlogu(h)),
       iptal && notice('Bu kayıt iptal edildi; hiçbir toplama girmez.', 'danger'),
       infoList([
@@ -285,9 +288,10 @@ function detayAc(ctx, h) {
         { etiket: 'İptal eden', deger: h.iptalEden },
         { etiket: 'İptal zamanı', deger: h.iptalZamani },
         { etiket: 'İptal nedeni', deger: h.iptalNedeni, tam: true },
-      ])),
+      ]),
+      silBolumu(s, silici)),
     footer: iptal ? undefined : (s) => [
-      button({ metin: 'İptal et', ikon: 'sil', tur: 'tehlike', onClick: async () => { if (await iptalFormu(h)) s.close(); } }),
+      button({ metin: 'İptal et', ikon: 'kapat', tur: 'tehlike', onClick: async () => { if (await iptalFormu(h)) s.close(); } }),
       button({
         metin: 'Düzelt', ikon: 'duzenle',
         onClick: async () => { await s.close(undefined, { force: true }); openCreate(ctx, { duzelt: h }); },

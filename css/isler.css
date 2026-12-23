@@ -209,9 +209,8 @@
 .tk-renk--sasi { --ekip: #338ced; }
 .tk-renk--tasit { --ekip: #e76624; }
 .tk-renk--guc { --ekip: #00a888; }
-.tk-renk--elektronik { --ekip: #d28e05; }
-.tk-renk--organizasyon { --ekip: #e24d8b; }
-.tk-renk--yk { --ekip: #0aac23; }
+.tk-renk--organizasyon { --ekip: #d28e05; }
+.tk-renk--yk { --ekip: #e24d8b; }
 .tk-renk--takim { --ekip: #9887ef; }
 .tk-cizelge { --ad: 0px; --pay: var(--s3); position: relative; padding: 0 var(--pay) var(--s2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r2); overflow: hidden; }
 .tk-cizelge__bas { display: flex; padding-top: 26px; }

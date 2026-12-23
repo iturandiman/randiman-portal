@@ -2,12 +2,14 @@
 import { el, icon, mount } from '../core/dom.js';
 import { ApiError, api, hataMesaji, yeniIstekId } from '../core/api.js';
 import { invalidate, mutate, query } from '../core/store.js';
+import { sil } from '../core/sil.js';
 import { KISI_DURUMLARI, durumTonu, normMetin, oncelikTonu } from '../core/teams.js';
 import {
   badge, bindQuery, button, chips, emptyState, errorState, extLink, formSheet, infoList, openSheet, pageHead, searchBox, section,
   segment, skeleton, toast,
 } from '../core/ui.js';
 import { epostaMetni, kisiAlanlari, kisiDegerleri, kisileriTazele, kopyala } from './mail-bulucu/index.js';
+import { sirketSilinsinMi } from './sponsor.js';
 import { epostaDuzelt, epostaSorunu } from './mail-bulucu/parser.js';
 
 const SAYFA = 60;
@@ -165,7 +167,12 @@ function kur(root, ctx, sirketId) {
         { etiket: 'Kaynak', deger: s.kaynak && extLink(s.kaynak, s.kaynak, { class: 'sk-bag' }), tam: true },
         { etiket: 'Araştıran', deger: s.arastiran },
         { etiket: 'Eklenme tarihi', deger: s.tarih },
-      ]))));
+      ])),
+      el('div', { class: 'sheet__sil' }, button({ metin: 'Şirketi sil', ikon: 'sil', tur: 'tehlike', onClick: async () => {
+        if (await sirketSilinsinMi(s, kisiler.length) === false) return;
+        sil('sirket', s.id, { geriAlininca: () => ctx.navigate(`sirket/${sirketId}`) });
+        ctx.navigate('sirketler', { replace: true });
+      } }))));
   }
 
   // ---------- Kişi işlemleri ----------
@@ -201,6 +208,7 @@ function kur(root, ctx, sirketId) {
     const ilk = Object.fromEntries(['adSoyad', 'eposta', 'gorev', 'telefon', 'linkedin', 'durum', 'not'].map((a) => [a, k[a] || '']));
     const sonuc = await formSheet({
       title: 'Kişiyi düzenle', subtitle: `${k.kaynak || 'Kaynak yok'} · ${k.ekleyen} · ${k.tarih}`,
+      sil: (adim) => { if (adim === 'sil') sil('kisi', k.id); },
       alanlar: [
         { ad: 'durum', etiket: 'İletişim durumu', tur: 'chips', zorunlu: true, deger: k.durum, secenekler: KISI_DURUMLARI },
         { ad: 'not', etiket: 'Not', tur: 'textarea', enCok: 1000, deger: k.not, yerTutucu: 'Görüşme notu, sonraki adım' },
